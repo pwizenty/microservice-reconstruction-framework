@@ -12,7 +12,8 @@
         "tlsEnabled": "true",
         "valueSource": "src/backend/src/main/resources/application.properties"
       }
-    ]
+    ],
+    "credentials": []
   },
   "Gateway": {
     "transport": "tls",
@@ -66,6 +67,7 @@
         "tlsEnabled": "false",
         "valueSource": "src/gateway/src/main/resources/application.properties"
       }
-    ]
+    ],
+    "credentials": []
   }
 }

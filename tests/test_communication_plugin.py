@@ -32,6 +32,7 @@ from mrf.utilities.communication import (
     TRANSPORT,
 )
 from mrf.utilities.java_utils import get_class_from_tree, parse_java_file
+from mrf.utilities.secrets import CONFIGURED_CREDENTIAL
 from mrf.utilities.sping import REST_OPERATIONS
 
 from tests.test_golden import load_source_files, reset_handler
@@ -91,6 +92,14 @@ def reconstruct_communication(fixture: pathlib.Path) -> dict:
                 dict(sorted(data.values.items()))
                 for data in microservice.data
                 if data.name == SERVER_ENDPOINT
+            ],
+            # Smell 3.6, Hardcoded secrets, which is about what the repository
+            # holds rather than about who talks to whom - so a service with no
+            # call at all still has these.
+            "credentials": [
+                dict(sorted(data.values.items()))
+                for data in microservice.data
+                if data.name == CONFIGURED_CREDENTIAL
             ],
         }
     return dict(sorted(services.items()))
