@@ -21,7 +21,7 @@ the whole smell, so each of the three forms gets a service.
 |---|---|
 | `literal` | the finding. Four credentials of four kinds - `database`, `broker`, `apiKey` and one the kind table does not name, reported as `unclassified` rather than dropped |
 | `literal`'s other five properties | precision. `apikey.header`, `token.header`, `token.expiration`, `rate.limit.perMinute` and `spring.datasource.username` are **not** credentials, and four of them match a substring pattern over `key` or `token` |
-| `injected` | the negative case **no sample system provides**: `${DB_PASSWORD}` and `${ACTIVEMQ_PASSWORD:fallback}`, reported as `placeholder` with the referenced name, so a detection can judge them clean |
+| `injected` | the negative case **no sample system provides**: `${DB_PASSWORD}`, reported as `placeholder` with the referenced name, so a detection can judge it clean - and `${ACTIVEMQ_PASSWORD:fallback}`, the same form with `hasDefault = true`, because a default is the credential in the repository for whoever does not set the name |
 | `store` | `server.ssl.key-store-password` as `keyStore`, and a password with no value at all as `empty` - which is neither a finding nor clean |
 | `store`'s `application-test.properties` | the same property under a profile, as a second fact carrying `profile = test` |
 

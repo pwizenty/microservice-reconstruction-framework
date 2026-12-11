@@ -39,8 +39,8 @@ nothing in MRF is named `insecure` or carries a severity.
 
 | | |
 |---|---|
-| MRF | `ConfiguredCredential`: `property`, `kind`, `valueForm`, `placeholder`, `profile`, `valueSource` |
-| LEMMA | `HardcodedSecretsDetector`: literal is a finding, placeholder is clean, empty is not decidable, and no fact at all is *not looked at* |
+| MRF | `ConfiguredCredential`: `property`, `kind`, `valueForm`, `placeholder`, `hasDefault`, `profile`, `valueSource` |
+| LEMMA | `HardcodedSecretsDetector`: literal is a finding, placeholder is clean unless it carries a default, empty is not decidable, and no fact at all is *not looked at* |
 
 ## 3. What MRF reads
 
@@ -113,7 +113,9 @@ it here:
 The name a placeholder *references* is reported, because it says where the
 credential is expected to come from, which is architecture information. The
 default inside a placeholder - `${DB_PASSWORD:fallback}` - is a value, so it
-stays out.
+stays out; *that* there is one is reported as `hasDefault = true`, because a
+default is the credential in the repository for whoever runs the system
+without setting the name, and the detection has to be able to judge it.
 
 ## 4. What the LEMMA side does
 
@@ -154,6 +156,7 @@ beside the channel detector and sharing nothing with it but the report and
 |---|---|
 | `literal` | a **finding** |
 | `placeholder` | judged clean - what the deployment puts behind the name is the smell one level out |
+| `placeholder` with `hasDefault = true` | a **finding**: `${DB_PASSWORD:sa}` is `sa` for whoever does not set the name, so the credential is in the repository under a form that reads as referenced |
 | `empty` | **not decidable**: an empty password is a store's default on one system and injected on another |
 | no `ConfiguredCredential` on a service | **not looked at**, counted apart |
 

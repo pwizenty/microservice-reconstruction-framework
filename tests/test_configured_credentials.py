@@ -23,6 +23,7 @@ import pytest
 from mrf.plugins.service.communication.configuration import ServiceConfiguration
 from mrf.plugins.service.communication.credentials import (
     configured_credentials,
+    has_default,
     is_credential,
     kind_of,
     value_form,
@@ -181,15 +182,36 @@ class TestTheFormOfTheValue:
     def test_a_placeholder_default_is_not_the_credential(self) -> None:
         """``${DB_PASSWORD:fallback}`` references a name and states a default.
 
-        The default is a literal in the repository, so this is arguably the
-        smell one level out. It is reported as a placeholder, and the limit is
-        written down in the plan rather than decided here: the detection's job
-        is to judge, and A5 is what would resolve it.
+        The form stays ``placeholder`` and the referenced name is reported.
+        That a default exists is a fact of its own, below, because the
+        detection's job is to judge it - and the default itself is a value, so
+        it is never part of either.
         """
         form, placeholder = value_form("${DB_PASSWORD:fallback}")
 
         assert form == VALUE_FORM_PLACEHOLDER
         assert placeholder == "DB_PASSWORD"
+
+    @pytest.mark.parametrize(
+        ("value", "expected"),
+        [
+            ("${DB_PASSWORD:fallback}", True),
+            ("${DB_PASSWORD}", False),
+            ("${DB_PASSWORD:}", False),
+            ("${DB_PASSWORD: }", False),
+            ("sa", False),
+            ("", False),
+        ],
+    )
+    def test_a_default_is_reported_as_a_fact_and_never_as_a_value(
+        self, value: str, expected: bool
+    ) -> None:
+        """A placeholder with a default is the credential in the repository.
+
+        Whoever runs the system without setting the name gets the default, so
+        the value is there after all. The fact says that, and only that.
+        """
+        assert has_default(value) is expected
 
     @pytest.mark.parametrize("value", ["", "   "])
     def test_no_value_at_all_is_neither_literal_nor_placeholder(
@@ -324,4 +346,5 @@ class TestTheValueNeverLeavesTheSources:
         )
 
         assert "ACTIVEMQ_PASSWORD" in reported
+        assert '"hasDefault": "true"' in reported
         assert "fallback" not in reported

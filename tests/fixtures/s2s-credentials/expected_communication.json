@@ -15,6 +15,7 @@
     ],
     "credentials": [
       {
+        "hasDefault": "true",
         "kind": "broker",
         "placeholder": "ACTIVEMQ_PASSWORD",
         "property": "spring.activemq.password",

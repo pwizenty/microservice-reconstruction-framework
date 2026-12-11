@@ -58,6 +58,9 @@ class ConfiguredCredential:
         profile: Profile the property was found under, ``None`` for the default
             configuration
         value_source: File the property was read from, or ``None``
+        has_default: Whether a placeholder carries a default - a value the
+            repository states for whoever does not set the referenced name.
+            Never the default itself
     """
 
     property_name: str
@@ -66,6 +69,7 @@ class ConfiguredCredential:
     placeholder: str | None = None
     profile: str | None = None
     value_source: str | None = None
+    has_default: bool = False
 
 
 def configured_credentials(
@@ -182,6 +186,29 @@ def value_form(value: str) -> tuple[str, str | None]:
     return VALUE_FORM_LITERAL, None
 
 
+def has_default(value: str) -> bool:
+    """Whether a placeholder states a default beside the name it references.
+
+    ``${DB_PASSWORD:sa}`` resolves to ``sa`` wherever ``DB_PASSWORD`` is not
+    set, so the credential is in the repository after all - under a form that
+    reads as referenced. Reported as a fact of its own rather than folded into
+    the form, so the LEMMA side can judge it; and reported as a boolean, so
+    the default never leaves the sources. An empty default, ``${NAME:}``, is
+    no default.
+
+    Args:
+        value: Value as the configuration states it
+
+    Returns:
+        bool: Whether the value is a placeholder with a non-empty default
+    """
+    text = value.strip()
+    if not is_placeholder(text):
+        return False
+    _, default = split_placeholder(text)
+    return bool(default and default.strip())
+
+
 def __credential(
     configuration: ServiceConfiguration, property_name: str, profile: str | None
 ) -> ConfiguredCredential | None:
@@ -195,6 +222,7 @@ def __credential(
         else configuration.profile_properties[profile]
     )
     form, placeholder = value_form(values[property_name])
+    defaulted = has_default(values[property_name])
     # The origin of a profile's property is keyed by profile, because the same
     # property name exists once per file.
     origin_key = property_name if profile is None else f"{profile}:{property_name}"
@@ -211,6 +239,7 @@ def __credential(
         placeholder=placeholder,
         profile=profile,
         value_source=configuration.origins.get(origin_key),
+        has_default=defaulted,
     )
 
 

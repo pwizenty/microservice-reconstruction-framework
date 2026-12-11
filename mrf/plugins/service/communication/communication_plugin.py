@@ -82,6 +82,7 @@ from mrf.utilities.java_utils import get_class_from_tree, get_class_name, load_c
 from mrf.utilities.node import MESSAGE_QUEUE
 from mrf.utilities.secrets import (
     CONFIGURED_CREDENTIAL,
+    HAS_DEFAULT,
     KIND,
     PLACEHOLDER,
     VALUE_FORM,
@@ -295,6 +296,8 @@ class CommunicationPlugin(Plugin):
             values[PROFILE] = credential.profile
         if credential.value_source is not None:
             values[VALUE_SOURCE] = credential.value_source
+        if credential.has_default:
+            values[HAS_DEFAULT] = "true"
         data.values = values
         return data
 

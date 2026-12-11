@@ -30,6 +30,14 @@ Equal to the name of the service aspect a LEMMA technology model declares, as
 KIND = "kind"
 VALUE_FORM = "valueForm"
 PLACEHOLDER = "placeholder"
+HAS_DEFAULT = "hasDefault"
+"""Key stating that a placeholder carries a default in the repository.
+
+``${DB_PASSWORD:sa}`` is a placeholder to the reader and a literal to anyone
+who runs the system without setting ``DB_PASSWORD``. The fact says that a
+default exists and never what it is: the default is a value, and no value of a
+credential leaves the sources.
+"""
 
 NOT_SECRET_SEGMENTS = [
     "header",
