@@ -124,7 +124,37 @@ directions — a client certificate from an authority no service trusts is refus
 over REST, STOMP and gRPC alike, and so is a server addressed under a name its
 certificate does not carry.
 
-## 8. Not in this plan
+## 8. The resolution, as built
+
+The step the other nine plans copy. Designed in
+`../../../lemma/docs/smell-resolution-plan.md`, decided in ADR-0010, used from
+Eclipse or a shell as `../../../lemma/docs/smell-resolution-guide.md` describes.
+What each of the other nine states in its own "The resolution" section, this
+one has in production:
+
+| | §3.7 |
+|---|---|
+| Unit | one root cause: a server and its callers, or a broker and its clients. `endpoint:<service>`, `broker:<transport>` |
+| Skill | `resolve-non-secured-communication` in `de.fhdo.lemma.servicedsl.smells/refactoring-plugin/`, five recipes under `references/` |
+| Invariants | system prompt: never edit a model, never a mesh, remove the plaintext connector rather than supplement it, mutual rather than TLS, the suite passes on a clean checkout with no key material |
+| Done | `ServerEndpoint` with `tlsEnabled = true` and `clientAuth = need`, every `ServiceCall` on `https`; a broker with no plaintext connector left, clients on `ssl://`; a gRPC endpoint with `transportSecurity = "tls"` and client auth required |
+| Gates | `tools/verify-refactoring.sh`: the cause's findings gone, build in the worktree, build on a clean checkout, the system starts |
+| Probes | both negative directions: a certificate from an untrusted authority refused over REST, STOMP and gRPC; a server under the wrong name refused |
+| Record | one folder per proposal under MRF `refactorings/`: request, constraints, a verbatim copy of the skill, model and CLI version, both SHAs, the patch, the verdict |
+| Measured | rc1 and rc2 on 2026-10-13, rc2b, rc5 and the Node causes since; all re-verified against the final detector on 2026-10-21; `GATES PASSED` |
+
+Three things the other plans inherit from this one without restating them:
+
+- **A falling count is not done.** Gate 1 asks whether *that cause* has no
+  finding left, and the §3.8 plan shows why a count can fall for the wrong
+  reason.
+- **"Builds in the worktree" and "builds on a clean checkout" are separate
+  gates**, because rc2 passed the first and failed the second on a key store
+  the repository does not carry.
+- **The probe is the refactoring.** Every plan's gate 4 names a request that
+  must now be refused, or now be accepted, from outside the patched tree.
+
+## 9. Not in this plan
 
 - **§3.8**, which the same refactoring serves and which has its own file.
 - **Broker-side enforcement.** Whether ActiveMQ requires the credential a
@@ -132,7 +162,7 @@ certificate does not carry.
 - **Anything about the quickfix.** ADR-0010, and the proposal proposes; it never
   applies.
 
-## 9. Open questions
+## 10. Open questions
 
 - **Does A2 change any existing verdict on the sample?** Neither sample uses
   `TrustAllStrategy`, so probably not — which means A2's value is in rules

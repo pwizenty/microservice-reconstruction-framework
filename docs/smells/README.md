@@ -6,8 +6,10 @@ Ten plans, one for each smell of
 > **Smells and refactorings for microservices security: A multivocal
 > literature review.** *The Journal of Systems & Software* 192 (2022) 111393.
 
-Each plan answers one question: **what would MRF have to read, and what would a
-LEMMA model have to declare, for a detection to decide this smell?**
+Each plan answers two questions: **what would MRF have to read, and what would a
+LEMMA model have to declare, for a detection to decide this smell?** And,
+since 2026-12-11: **what does resolving it look like, the way §3.7 is
+resolved?**
 `../security-smells.md` stays the reference for what the paper says;
 `../backlog.md` stays the ordered list of work. These are the designs in
 between.
@@ -15,7 +17,7 @@ between.
 | § | Smell | Plan | Reconstructable today | Cost |
 |---|---|---|---|---|
 | 3.7 | Non-secured service-to-service communications | [3-7](3-7-non-secured-communications.md) | **yes, in production** | the remainder is A2–A8 |
-| 3.6 | Hardcoded secrets | [3-6](3-6-hardcoded-secrets.md) | **the reader already holds every value** | small |
+| 3.6 | Hardcoded secrets | [3-6](3-6-hardcoded-secrets.md) | **built, on `backup/hardcoded-secrets-2026-12-07`**; the resolution remains | small |
 | 3.1 | Insufficient access control | [3-1](3-1-insufficient-access-control.md) | partly — one aspect exists | medium |
 | 3.2 | Publicly accessible microservices | [3-2](3-2-publicly-accessible-microservices.md) | partly — ports and nodes exist | medium |
 | 3.10 | Centralized authorization | [3-10](3-10-centralized-authorization.md) | partly, on 3.1's facts | medium |
@@ -62,6 +64,28 @@ fact carries one `valueSource`. Several plans below need more than one, and each
 says so; A7 in the backlog is the ADR that would lift the restriction, and it is
 the single change that would unblock the most of this list.
 
+## The resolution step, in every plan
+
+Each plan ends its design with a section *The resolution*, shaped on what §3.7
+has in production (ADR-0010, `../../../lemma/docs/smell-resolution-plan.md`).
+The same workflow for every smell, so a reader can compare them line by line:
+
+| | Fixed across the ten |
+|---|---|
+| Who acts | an AI, in a throwaway `git worktree` of the system at `HEAD`; the patch is `git diff`. The user's tree and the models are never written |
+| Unit | one root cause, with the cause id the detection rule groups by |
+| Instruction | invariants in the system prompt, the procedure in a skill `resolve-<smell>` beside `resolve-non-secured-communication`, the finding on stdin |
+| Done | stated in **MRF's recognition rules** - the facts the next reconstruction must show - never in the AI's own judgement |
+| Gates | the cause's findings **gone** (not fewer), build in the worktree, build on a **clean checkout**, the system starts - plus one probe per smell that must now answer the other way |
+| Record | one folder per proposal under MRF `refactorings/`, with a verbatim copy of the skill |
+
+What differs per smell is the table each section fills: the cause, the
+recipes, the invariants a patch most plausibly breaks, the done-condition, the
+probe, and what the corpus can verify. Four can be verified on Lakeside
+Mutual without a fixture - 3.6, 3.8, 3.9 and 3.1 - and 3.2 once deployment
+aspects exist; 3.10, 3.5, 3.4 and 3.3 are fixture-only on the resolution side
+as they are on the detection side, and their sections say so.
+
 ## What the corpus can and cannot test
 
 Measured on Lakeside Mutual at `622632f`, because a plan that cannot be tested
@@ -83,11 +107,10 @@ has no Kubernetes manifests, no message broker and no gRPC.
 
 ## Suggested order, and why
 
-1. **3.6** first. The configuration reader in
-   `mrf/plugins/service/communication/configuration.py` already holds every
-   property of every service, by name and by profile. The smell needs a
-   classifier over names it already has, and the sample has a dozen real
-   positives. Smallest step with a real result.
+1. **3.6** first. Its facts, aspect and detector are built and measured on
+   `backup/hardcoded-secrets-2026-12-07`; what remains is landing them on `dev`
+   and the resolution skill, whose every gate the sample can run. Smallest step
+   with a real result, and the first second smell resolved end to end.
 2. **3.1** next, because its fact is also the input to **3.10**, and one aspect
    for it already exists (`PreAuthorize` for operations). Two smells for a little
    over one smell's work.

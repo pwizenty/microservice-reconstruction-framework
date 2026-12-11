@@ -146,7 +146,82 @@ unauthenticated cases are real and already measured.
 | Blocks | nothing |
 | Size | medium |
 
-## 9. Not in this plan
+## 9. The resolution
+
+As §3.7's (ADR-0010), and more than any other smell in this folder it **is**
+§3.7's: the two share cause ids, so one patch can close a cause under both
+rules, and half of every finding here is resolved by `resolve-non-secured-
+communication` already.
+
+**Refactorings**, both, because the paper says both apply: *Use Mutual TLS*
+for the transport half, *Use OpenID Connect* for the application half. On a
+system with no identity provider, the application half the skill can deliver
+honestly is a credential check on every operation that has none — the API-key
+filter this sample already runs on three backends, extended to the paths that
+escape it — and the OIDC recipe is recorded for systems that have an issuer.
+
+**One invocation covers one cause, `endpoint:<service>` or
+`broker:<transport>`**, the same unit as §3.7. The request states which half is
+missing, read from §6's table: *mutual TLS without request authentication*,
+*request authentication over an unauthenticated transport*, or both. The skill
+does only the missing half, and delegates the transport half to §3.7's skill
+rather than re-implementing it.
+
+**Skill**: `resolve-unauthenticated-traffic`, citing §3.8. References:
+
+| Recipe | Covers |
+|---|---|
+| `references/api-key-filter.md` | registering the existing filter for every path, with the whitelist from §3.1's `declaredOpen` as the only exceptions |
+| `references/caller-credential.md` | the caller side: the interceptor that sets the header, and the property it reads — never the value |
+| `references/oidc-resource-server.md` | `spring.security.oauth2.resourceserver.jwt.*`, where an issuer exists |
+| `references/transport-half.md` | one paragraph: invoke §3.7's skill, do not duplicate it |
+
+**Invariants**:
+
+- Never satisfy the application half by weakening it: no `permitAll` beyond
+  the declared whitelist, no filter that accepts an empty key.
+- Never introduce the credential as a literal. The caller's half of this patch
+  adds a header and a property; the value comes from the environment, or the
+  patch has traded §3.8 for §3.6 — and the §3.6 detector runs on the result
+  to show it.
+- Never edit the models.
+
+**Definition of done, in MRF's recognition rules**:
+
+| Cause | Done when MRF reconstructs |
+|---|---|
+| `endpoint:<service>` | every `ServerEndpoint` with `clientAuth = need` **and** a `RequestAuthentication` with `scope = allRequests` or a `pathPattern` covering every operation not `declaredOpen`; every reconstructed caller with a `CallCredential` whose `credentialKind` matches the callee's `mechanism` |
+| `broker:<transport>` | the transport half only. §10 says the queue legs are not judged by this rule, so a broker cause here is §3.7's cause, closed by §3.7's skill |
+
+**Gates**:
+
+1. The cause's findings are gone under **both** rules, §3.7 and §3.8, and no
+   *mismatch* line remains — a callee now requiring a key that one of its
+   reconstructed callers does not send is a broken system, not a resolved one.
+2. Build in the worktree.
+3. Build on a clean checkout, with no generated key material and no `.env`.
+4. The system starts, and the probes already measured for this smell flip:
+   `POST /policies` without a credential → `401`; with a valid certificate
+   under the right name but no key → still `401`; with both → `200`.
+
+**What the corpus can verify**: the best case in the folder. The three
+API-key pairs are real, the unauthenticated writer is real and measured, and
+the mutual-TLS half has already been produced and verified by the five
+recorded §3.7 proposals — so a §3.8 run on Lakeside Mutual starts from a
+transport that is done and has only the application half to prove.
+
+**What it cannot verify**: OIDC, end to end. No issuer, no fixture that runs
+one, and a resource-server configuration that points at a URL the deployment
+does not serve passes every gate except *the system starts* — which is exactly
+why that gate exists.
+
+**Pitfall this smell adds**: resolving the transport half first and declaring
+victory. The §3.7 verification reports `GATES PASSED` on a cause whose
+channel still accepts any caller that holds a certificate; this rule is what
+keeps that from reading as secure, and its skill must never be invoked without
+the §3.8 finding in the request.
+
+## 10. Not in this plan
 
 - **OpenID Connect provider configuration.** §3.9 needs it properly; here only
   `mechanism = oidc` is recorded, from the resource-server properties.
@@ -160,7 +235,7 @@ unauthenticated cases are real and already measured.
   reader will otherwise expect the six queue channels to be judged by this rule
   as well; they are not.
 
-## 10. Open questions
+## 11. Open questions
 
 - **Is mutual TLS alone enough?** The paper says both refactorings apply, so
   this plan reports a finding. But a system where the certificate *is* the

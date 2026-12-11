@@ -136,7 +136,73 @@ This is the weakest-tested plan in the folder together with §3.3, and unlike
 | Blocks | nothing |
 | Size | large, and most of it is the sensitivity question rather than code |
 
-## 9. Not in this plan
+## 9. The resolution
+
+As §3.7's (ADR-0010), and the one resolution in this folder that can only ever
+act on a subset: §6 decides nothing for `sensitivity = unmarked`, so the skill
+sees only structures the author or an annotation has marked. **Without the
+marking there is no finding and no patch**, and that is correct.
+
+**Refactoring**: *Encrypt all Sensitive Data at Rest*. Two shapes, and the
+request has to say which, because the toolchain can verify only one of them:
+
+| Shape | Verifiable? |
+|---|---|
+| Application-level: a JPA `AttributeConverter` on the marked field, keyed from the environment | **yes** — `applicationEncryption` reconstructs |
+| Store-level: the database or volume encrypts | **no** — nothing in the repository changes, §10 below says so |
+
+So the skill delivers the first shape, and says in its output that the second
+is a deployment decision the toolchain cannot see.
+
+**One invocation covers one cause, `dataStore:<service>`**: every marked field
+the service stores in that store.
+
+**Skill**: `resolve-non-encrypted-data-exposure`, citing §3.5. References:
+
+| Recipe | Covers |
+|---|---|
+| `references/jpa-attribute-converter.md` | `@Convert(converter = …)` on the field, an AES-GCM converter through the JCA (never own crypto — §3.4's rule runs on the result), key from the environment |
+| `references/key-handling.md` | the key is a §3.6 credential: placeholder, never literal, and `kind = keyStore` |
+| `references/queries.md` | an encrypted column cannot be queried by value; the recipe lists what breaks and the patch has to adapt the repository methods or leave the field out of the request |
+| `references/store-level.md` | one paragraph: what to tell the user when the request asks for it, and why no gate can confirm it |
+
+**Invariants**:
+
+- Never hand-roll the cipher. The §3.4 detector runs on the result.
+- Never put the key in the repository. The §3.6 detector runs on the result.
+- Never widen the marking. A patch may encrypt what was marked; it may not
+  mark more — the marking is the author's input, not the AI's.
+- Never edit the models.
+
+**Definition of done, in MRF's recognition rules**:
+
+| Cause | Done when MRF reconstructs |
+|---|---|
+| `dataStore:<service>` | every field with `sensitivity = declared` in the service's structures has `applicationEncryption` set; the service has a `ConfiguredCredential` with `kind = keyStore`, `valueForm = placeholder`; no new `CryptographicImplementationCandidate` |
+
+**Gates**:
+
+1. The cause is gone, and the `unmarked` count did not change — the patch
+   touched exactly the marked fields.
+2. Build in the worktree.
+3. Build on a clean checkout with no key present: a converter that needs the
+   key at class-load time fails here, and should obtain it lazily.
+4. The system starts, and a probe reads the stored row through the
+   store's own console (H2's is enabled in this sample) and finds ciphertext
+   where the marked field is, while the service's own API still returns the
+   value.
+
+**What the corpus can verify**: nothing until the sensitivity input exists.
+Lakeside Mutual yields *21 structures, none marked* — so the first thing this
+step needs is §11's decision, and a marking list for the sample. With one
+(`Customer.birthday`, `Customer.email` are the obvious entries), the H2 probe
+makes the gate real.
+
+**What it cannot verify**: the store-level shape, and whether every query
+path that touched the field still works — gate 4 proves one read, not the
+repository's query surface. The queries recipe is where most of the risk sits.
+
+## 10. Not in this plan
 
 - **Reading the database's own configuration.** An H2, Postgres or MongoDB
   server's encryption settings are not in the application repository.
@@ -147,7 +213,7 @@ This is the weakest-tested plan in the folder together with §3.3, and unlike
 - **Guessing sensitivity from field names.** Deliberate, and the single most
   important exclusion in this plan.
 
-## 10. Open questions
+## 11. Open questions
 
 - **Where does the sensitivity marking come from?** Three options: an annotation
   the system under study has to add, which makes the detection useless on

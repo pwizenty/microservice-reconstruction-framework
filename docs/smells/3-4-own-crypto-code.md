@@ -152,7 +152,69 @@ contradict it — but the step from "a name appears" to "this loop looks like a
 cipher" is a change in kind, and it should be called out in the review rather
 than slipped in.
 
-## 9. Not in this plan
+## 9. The resolution
+
+As §3.7's (ADR-0010). The one resolution whose finding a reviewer has to read
+the code to believe (§6), so the request carries `location` and `indicator`
+verbatim and the patch is expected to be small: one method replaced by one
+library call.
+
+**Refactoring**: *Use Established Encryption Technologies*.
+
+**One invocation covers one cause, `crypto:<service>`**: every candidate the
+detection reported in the service.
+
+**Skill**: `resolve-own-crypto-code`, citing §3.4. References:
+
+| Recipe | Covers |
+|---|---|
+| `references/jca-replacements.md` | which JCA or Spring Security Crypto call replaces which indicator: `customDigest` → `MessageDigest`, `xorLoop`/`byteSubstitution` → `Cipher` with AES-GCM, `handRolledRandom` → `SecureRandom`, password hashing → `BCryptPasswordEncoder` |
+| `references/format-compatibility.md` | data already written by the old code: a converter that reads the old format and writes the new, or a migration — the request decides, the skill never silently breaks stored data |
+| `references/node-crypto.md` | the same for a Node service through `crypto` |
+
+**Invariants**:
+
+- Never "fix" a candidate by renaming or moving it; `indicator` matches shape,
+  and the detection runs on the result.
+- Never pick a weak algorithm. `algorithm` is reconstructed; the verify step
+  rejects a patch whose `CryptographicUse` reports `DES`, `MD5`, `SHA-1` for
+  anything but a checksum, or an ECB mode.
+- Never put a key in the repository — §3.6.
+- Never edit the models.
+
+**Definition of done, in MRF's recognition rules**:
+
+| Cause | Done when MRF reconstructs |
+|---|---|
+| `crypto:<service>` | no `CryptographicImplementationCandidate` with `usesEstablishedLibrary = false` remains in the service, and a `CryptographicUse` with a known `library` and the matching `primitive` exists for each one that was reported |
+
+**Gates**:
+
+1. The cause is gone, and the candidate count fell by exactly the number
+   reported — a candidate that vanished because the matcher no longer
+   recognises the rewritten shape is the reason gate 1 checks the
+   `CryptographicUse` side too.
+2. Build in the worktree.
+3. Build on a clean checkout.
+4. The system starts, and a round trip through the replaced code succeeds —
+   for a hash, the same input yields a verifiable result; for a cipher,
+   encrypt-then-decrypt returns the input. Where stored data exists, the
+   compatibility recipe's reader is exercised on a row written before the
+   patch.
+
+**What the corpus can verify**: nothing. Neither sample has a hand-rolled
+implementation, so the finding, the patch and all four gates are
+**fixture-only**, and the fixture contains bad cryptography on purpose, labelled
+as such and never exported. This is also the one skill that cannot be tried
+against a real worktree before it ships, which argues — as §11 already does —
+for building `CryptographicUse` and its report first and this step last.
+
+**What it cannot verify**: that the replacement is used correctly. An
+`AES/GCM/NoPadding` call with a fixed IV is an established library used
+wrongly, which is a different smell from the paper's and outside what a
+name-based reader sees.
+
+## 10. Not in this plan
 
 - **Judging the strength of an algorithm.** `DES` or `MD5` through the JCA is a
   real problem and a different smell; `algorithm` is reconstructed so a later
@@ -164,7 +226,7 @@ than slipped in.
   is listed as an indicator, and `Math.random()` for a token is a finding of a
   different smell the paper does not list.
 
-## 10. Open questions
+## 11. Open questions
 
 - **Is the shape matcher worth building at all?** Without it the rule reduces to
   "this service performs crypto through a known library", which judges nothing.

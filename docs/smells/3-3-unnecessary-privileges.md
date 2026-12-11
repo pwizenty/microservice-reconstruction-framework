@@ -153,7 +153,70 @@ park-and-charge has no Kubernetes manifests at all.
 | Blocks | nothing |
 | Size | large, and the largest of the ten once A4 is counted |
 
-## 9. Not in this plan
+## 9. The resolution
+
+As §3.7's (ADR-0010), restricted to what §6 can find: the grants that are
+unnecessary by definition. A resolution for "three grants where two would do"
+does not exist, because the finding does not.
+
+**Refactoring**: *Follow the Least Privilege Principle*, applied to the
+deployment descriptor rather than to the service — the patch edits compose
+and Kubernetes files, as §3.2's does, and no Java.
+
+**One invocation covers one cause, `privileges:<node>`**: every definitional
+finding on that node.
+
+**Skill**: `resolve-unnecessary-privileges`, citing §3.3. References:
+
+| Recipe | Covers |
+|---|---|
+| `references/container-user.md` | `user:` in compose, `runAsUser` / `runAsNonRoot` in a `securityContext`; and the `Dockerfile` `USER` line, because the base images here run as root by default and a descriptor that says nothing inherits that — the recipe sets it in the descriptor so the reader sees it |
+| `references/capabilities.md` | drop `privileged: true`, drop `cap_add`, add `capabilities.drop: [ALL]` where Kubernetes |
+| `references/rbac.md` | a wildcard `Role` rule narrowed to the verbs and resources the manifests actually show the service using — the one comparison the skill may make, because the manifests state the need |
+| `references/host-mounts.md` | a `hostPath` or host volume replaced by a named volume |
+
+**Invariants**:
+
+- Never narrow a grant the detection did not report. `not decidable` means
+  the toolchain cannot say whether the grant is needed, and a patch that
+  removes it anyway is a guess that gate 4 may or may not catch.
+- Never resolve `runAsUser = root` by adding `runAsNonRoot: true` alone; a
+  container whose image has no non-root user then fails to start, which gate
+  4 shows and the recipe prevents.
+- Never edit the models.
+
+**Definition of done, in MRF's recognition rules**:
+
+| Cause | Done when MRF reconstructs |
+|---|---|
+| `privileges:<node>` | `ContainerPrivileges` with `privileged = false`, `runAsUser` a non-zero uid, `addedCapabilities` empty; every `ServiceAccountGrant.rules` entry without a wildcard, `scope = namespace`; nothing `unresolved` that was resolved before |
+
+**Gates**:
+
+1. The cause is gone, and the *not decidable* fraction the report states
+   (§6) did not change — the patch did not touch what it could not judge.
+2. Build in the worktree.
+3. Build on a clean checkout.
+4. The system starts **as the non-root user**, which is the probe: a
+   process that needs port 80 or a root-owned volume fails here. For
+   Kubernetes, the manifests apply to a local cluster and the pods reach
+   `Ready`; that is a fifth gate this toolchain has never run, and it is part
+   of A4's cost.
+
+**What the corpus can verify**: nothing. No manifest and no compose file in
+either sample declares any of the eight keys, so there is no finding, and
+both the finding and the patch are **fixture-only** — a manifest set with a
+`privileged: true` and a wildcard role, invented for the test.
+
+**What it cannot verify**: need. Stated for the third time in this plan
+because it is the definition of the smell: the gates prove the system still
+starts with less, not that less is enough for every code path.
+
+**Dependency**: A4 and §3.2, as §8 says. There is no reason to write this
+skill before the reader exists, and the reader should be built for §3.2 and
+§3.7's mesh facts first.
+
+## 10. Not in this plan
 
 - **Comparing granted privileges against needed ones.** Not derivable; stated
   once more here because it is the smell's own definition and the plan
@@ -165,7 +228,7 @@ park-and-charge has no Kubernetes manifests at all.
 - **Resource limits.** `resources` is reconstructed as part of A4's general work
   but exhausting CPU is availability, not one of this smell's properties.
 
-## 10. Open questions
+## 11. Open questions
 
 - **Should this plan be started at all before A4 exists for its own sake?** A4
   is worth doing for §3.2, §3.7's mesh facts and §3.5's deployment-supplied

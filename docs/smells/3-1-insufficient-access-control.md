@@ -142,7 +142,73 @@ risk of this plan.
 | Blocks | **§3.10 entirely**, and half of §3.8 |
 | Size | medium. The chain reader is the work; everything else is mechanical |
 
-## 9. Not in this plan
+## 9. The resolution
+
+Built as §3.7's is (ADR-0010): a patch authored by an AI in a throwaway
+worktree, verified by re-reconstructing the system and asking whether the cause
+is gone. The model is never edited.
+
+**Refactoring**: *Use OAuth 2.0*. On a system that already authorizes per
+service, the patch is narrower than the paper's headline: close the operations
+that fell through the filter chain, and state the deliberate exceptions as
+such. Introducing an authorization server where none exists is §3.9's and
+§3.10's refactoring in disguise, and this skill does not do it alone.
+
+**One invocation covers one cause, `access:<service>`**: the filter chain of
+one service and every operation of that service the detection reported.
+
+**Skill**: `resolve-insufficient-access-control`, citing §3.1. References:
+
+| Recipe | Covers |
+|---|---|
+| `references/spring-filter-chain.md` | `SecurityFilterChain` / `HttpSecurity`: `requestMatchers`, `authenticated`, `hasRole`, and where to add a rule so it precedes `anyRequest` |
+| `references/method-security.md` | `@PreAuthorize` on an operation where a path rule would be too broad |
+| `references/declared-exceptions.md` | an `AUTH_WHITELIST` constant: how to state that an operation is open on purpose, so the reader's `declaredOpen = true` sees it |
+| `references/oauth2-resource-server.md` | `spring.security.oauth2.resourceserver.*` where the system has an issuer; recorded, and not used on this corpus |
+
+**Invariants**:
+
+- Never resolve a finding by moving a path into the whitelist. `declaredOpen`
+  exists to record a decision a person made; a patch that makes the decision
+  for them clears the finding and widens the attack surface. The skill may add
+  a whitelist entry only where the request names the operation as one to keep
+  open, and the verify step diffs the whitelist against the request.
+- Never `permitAll` a path to make a test pass; update the test's credentials.
+- Never edit the models.
+
+**Definition of done, in MRF's recognition rules**:
+
+| Cause | Done when MRF reconstructs |
+|---|---|
+| `access:<service>` | every operation of the service matches an `AccessRule` with `access` in `{authenticated, hasRole, hasAuthority}` or carries a `PreAuthorize`; every remaining `permitAll` has `declaredOpen = true`; no `access = unresolved` |
+
+The last clause is the trap: a chain rewritten into a helper method reads as
+`unresolved`, which makes the service *not decidable* and the cause neither
+gone nor present. The verify step treats `unresolved` after the patch as a
+failure, because the patch made the system less readable to the toolchain.
+
+**Gates**:
+
+1. The cause's findings are gone, and the service is not `not decidable`.
+2. Build in the worktree.
+3. Build on a clean checkout.
+4. The system starts, **and the probes §3.8 already measured now answer the
+   other way**: `POST /policies` without a credential returns `401`, and
+   `GET /cities/{postalCode}` still returns `200` because it was declared open.
+   Both directions, as §3.7 verified both negative directions.
+
+**What the corpus can verify**: `policy-management-backend`'s unauthenticated
+`POST /policies` is a real finding with a real functional probe, and the
+self-service backend's whitelist is a real declared exception that the patch
+must leave alone. The OAuth 2.0 recipe is fixture-only.
+
+**What it cannot verify**: that the role a rule names is the right role. A
+patch guarding `POST /policies` with `hasRole("ADMIN")` clears the finding and
+may break the frontend that calls it as a customer — gate 4 catches the start,
+not the use. The request should carry the roles the system already uses, read
+from §3.10's facts once they exist.
+
+## 10. Not in this plan
 
 - **Any dataflow.** The reader matches API names in source text. A chain built in
   a helper method or from a loop yields `unresolved`.
@@ -154,7 +220,7 @@ risk of this plan.
 - **OAuth 2.0 or OIDC configuration.** §3.8 and §3.9 both need it; reading it
   once there is better than reading it twice here.
 
-## 10. Open questions
+## 11. Open questions
 
 - **Does an `AccessRule` belong on the microservice or on the interface?** The
   filter chain is per service and the patterns cut across interfaces, so the

@@ -127,7 +127,75 @@ Spring system and may authenticate nowhere, which would be the
 | Blocks | gives §3.4 its `passwordEncoder` fact for free |
 | Size | medium, or small after §3.1 |
 
-## 9. Not in this plan
+## 9. The resolution
+
+As §3.7's (ADR-0010). System-level, like §3.10, and the paper's refactoring is
+a composition — *Use a Single Sign-On* is `Add an API Gateway` plus `Use
+OpenID Connect` — so this skill composes two recipes and one of them is
+§3.2's.
+
+**One invocation covers the single cause, `userAuthentication:system`**, and
+the request names every service with `role = authenticates`. The patch keeps
+exactly one of them — or introduces an identity provider and demotes all of
+them to `verifies`. Which, is the request's to say: the AI must not pick the
+surviving authentication point, because that is an architectural decision
+about which service owns the users.
+
+**Skill**: `resolve-multiple-user-authentication`, citing §3.9. References:
+
+| Recipe | Covers |
+|---|---|
+| `references/consolidate-to-one.md` | the cheaper shape: one service keeps `UserDetailsService` and the login path, the others verify a token it issues; the user entities of the demoted services are not deleted, they are left for the data model to show |
+| `references/oidc-provider.md` | the paper's shape: an identity provider (Keycloak or Spring Authorization Server) as a new compose node, every former authentication point becomes an `oidcClient` or a resource server |
+| `references/gateway-login.md` | §3.2's gateway as the single entry, delegating to §3.2's skill for the exposure half |
+| `references/frontends.md` | B1: the three login views stay; what changes is which backend they post to |
+
+**Invariants**:
+
+- Never leave two user stores answering. A demoted service whose
+  `UserDetailsService` bean still exists reads as `authenticates` to the
+  reader, which is correct and is why the fact is read by name — the bean has
+  to go, not be unused.
+- Never copy the password hashes between services to "merge" the stores. That
+  is a data migration the request has to ask for explicitly, and it is the one
+  step of this patch a person must review line by line.
+- Never introduce a literal client secret for the OIDC client — §3.6.
+- Never edit the models.
+
+**Definition of done, in MRF's recognition rules**:
+
+| Cause | Done when MRF reconstructs |
+|---|---|
+| `userAuthentication:system` | exactly one service with `role = authenticates`, or none with at least one `verifies` and a new node with `role = identityProvider` in the operation model; every former authentication point now `verifies` with `mechanism` in `{oidcClient, …}`; no `unresolved` |
+
+The `identityProvider` node role is one value more than §3.2's `NodeRole`
+lists, and it is added there, because a system whose authority lives outside
+the reconstructed services needs the operation model to say so or the
+detection reads it as "identity provider absent".
+
+**Gates**:
+
+1. The cause is gone; §3.8's rule reports no new unauthenticated operation on
+   the demoted services (a login path removed without its guard is an open
+   endpoint).
+2. Build in the worktree.
+3. Build on a clean checkout.
+4. The system starts, and **one login serves two services**: a credential
+   presented once at the surviving authentication point (or the provider) is
+   accepted by a formerly separate one. That probe is the refactoring.
+
+**What the corpus can verify**: the positive case is real — `customer-core` and
+`customer-self-service-backend` both authenticate — so the finding exists
+without a fixture, and the consolidating recipe can be run and gated on
+Lakeside Mutual. The provider recipe is fixture-only, and shares the fixture
+§3.10 needs.
+
+**What it cannot verify**: whether the surviving store is the right one, and
+whether users of the demoted service can still log in with their old
+credentials — the migration question. Gate 4 proves a login works, not that
+every login that worked before still does.
+
+## 10. Not in this plan
 
 - **Whether the single sign-on is correctly implemented.**
 - **Session management, token lifetime, refresh.**
@@ -138,7 +206,7 @@ Spring system and may authenticate nowhere, which would be the
 - **User stores outside the repository**, such as an LDAP directory the
   configuration only names.
 
-## 10. Open questions
+## 11. Open questions
 
 - **Does a service that authenticates users *and* verifies tokens count once or
   twice?** `role` is single-valued, so a decision is forced. **Recommendation:**

@@ -141,7 +141,71 @@ the fact is shared with §3.1.
 | Blocks | nothing |
 | Size | medium, and small once §3.1 exists |
 
-## 9. Not in this plan
+## 9. The resolution
+
+As §3.7's (ADR-0010), with one difference the system-level subject forces:
+**one cause, one patch, every service in it.** Decentralizing authorization is
+not done per service.
+
+**Refactoring**: *Use Decentralized Authorization* — each service verifies a
+signed token itself instead of asking the authority. The authority stays as the
+*issuer*; what moves is the decision.
+
+**One invocation covers the single cause, `authorization:system`.** The
+request names the authority the detection found and every service with
+`enforcement = delegated`.
+
+**Skill**: `resolve-centralized-authorization`, citing §3.10. References:
+
+| Recipe | Covers |
+|---|---|
+| `references/jwt-local-verification.md` | `NimbusJwtDecoder` from a JWK set or a shared key; `oauth2ResourceServer().jwt()` in the chain; the `issuerProperty` the §4 reader expects |
+| `references/issuer.md` | the authority keeps issuing and stops being asked: an introspection endpoint becomes a JWK endpoint |
+| `references/claims-to-roles.md` | mapping token claims onto the `hasRole` / `hasAuthority` rules §3.1 reconstructs, so the per-operation rules survive the move |
+| `references/api-key-as-authorization.md` | the limit §10 names: a locally compared API key already counts as `local`; the recipe says so and does nothing |
+
+**Invariants**:
+
+- Never remove the per-operation rules while moving the decision. A patch
+  that replaces `hasRole("CUSTOMER")` with `authenticated()` decentralizes and
+  weakens; §3.1's rule runs on the result and would report it.
+- Never share a signing *private* key across services. Verification needs the
+  public half; a patch that copies the issuer's key store into every service
+  resolves this smell and creates a §3.6 cause per service.
+- Never edit the models.
+
+**Definition of done, in MRF's recognition rules**:
+
+| Cause | Done when MRF reconstructs |
+|---|---|
+| `authorization:system` | every service with an `AccessRule` has `enforcement = local` and a `TokenVerification` with `mechanism` in `{jwt, opaqueToken, apiKey}` and an `issuerProperty`; no `enforcement = delegated` or `unresolved` remains; the issuer itself keeps its own `AccessRule`s |
+
+**Gates**:
+
+1. The cause is gone, §3.1's findings did not increase, and §3.6 reports no
+   new `keyStore` literal.
+2. Build in the worktree.
+3. Build on a clean checkout. A signing key generated in the worktree and read
+   by a test is the same failure rc2 of §3.7 produced; the same rule applies —
+   generate it inside the bean, or skip the test when it is absent.
+4. The system starts, and a request with a token the issuer signed is accepted
+   by a service **while the issuer is stopped**. That probe is the whole
+   refactoring: the decision no longer depends on the authority being up.
+
+**What the corpus can verify**: nothing, honestly. Lakeside Mutual has no
+authority and no delegation — its expected verdict is *clean for the wrong
+reason* (§7) — so there is no finding to resolve. The resolution is
+**fixture-only on both sides**: a fixture system with an introspection
+endpoint and three delegating services, which the toolchain has never had to
+run. Building it is the cost of this step, and it should be built once for
+§3.8's OIDC case, §3.9's SSO case and this one together.
+
+**What it cannot verify**: whether local verification is correct — audience,
+expiry, algorithm pinning. A `NimbusJwtDecoder` that accepts `alg: none` reads
+as `mechanism = jwt` to the reconstruction. Stated as the limit of a name-based
+reader, not solved.
+
+## 10. Not in this plan
 
 - **Judging whether a central authorization server is well built.** Out of scope
   by the paper's own framing.
@@ -152,7 +216,7 @@ the fact is shared with §3.1.
   and filter configuration is a separate reader, and §3.2's `role = gateway`
   fact is what a later step would hang it on.
 
-## 10. Open questions
+## 11. Open questions
 
 - **Is "no authorization anywhere" clean or not decidable?** A system with no
   `AccessRule` at all has a §3.1 problem, not a §3.10 one, and reporting it as

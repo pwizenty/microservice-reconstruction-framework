@@ -141,7 +141,81 @@ at all.
 | Blocks | nothing, but it is the first consumer of deployment-level aspects, which A4 and A5 both need later |
 | Size | medium, and front-loaded with one unknown |
 
-## 9. Not in this plan
+## 9. The resolution
+
+As §3.7's (ADR-0010). The subject here is the deployment, so the patch touches
+`docker-compose.yml` and the gateway's configuration rather than a service's
+sources — the first resolution in this folder whose definition of done is read
+from the operation model.
+
+**Refactoring**: *Add an API Gateway*. Where the system already has one — the
+NGINX demonstration is one — the patch routes through it and unpublishes the
+rest; where it has none, the patch adds one. The second is a larger change,
+and the skill does the first when it can.
+
+**One invocation covers one cause, `exposure:<node>`**, but the request hands
+it every published node of the deployment, because unpublishing one backend
+only works if whatever called it from outside now reaches it through the
+gateway. Several causes, one patch, as rc1 of §3.7 covered a server and its
+three callers.
+
+**Skill**: `resolve-publicly-accessible-microservices`, citing §3.2.
+References:
+
+| Recipe | Covers |
+|---|---|
+| `references/compose-exposure.md` | `ports:` → `expose:`, `networks:`, and the one bind-address form that stays acceptable (`127.0.0.1:` for a development convenience, listed, never a finding) |
+| `references/nginx-gateway.md` | one `location` per backend, upstream by compose service name |
+| `references/spring-cloud-gateway.md` | the alternative where the system is all Spring; recorded for other systems, not used on this corpus |
+| `references/frontends.md` | the three frontends keep a published port or move behind the gateway too, by request — B1 says they have no service model, so the choice is the user's, not the AI's |
+
+**Invariants**:
+
+- Never leave a backend reachable from outside by another route. `expose:` in
+  compose plus `network_mode: host` anywhere is a bypass, and so is a second
+  compose file the patch adds. The verify step reads **every** compose file in
+  the worktree, not the one the baseline read.
+- Never unpublish the gateway itself, and never unpublish the broker without
+  moving its clients — the broker's two published connectors are findings here
+  and the Node consumer reaches it by the compose service name already, so
+  the patch is safe, but the gate has to show it.
+- Never edit the models.
+
+**Definition of done, in MRF's recognition rules**:
+
+| Cause | Done when MRF reconstructs |
+|---|---|
+| `exposure:<node>` | the node's `PublishedPort` facts all have `exposure = internal`, or `bindAddress = 127.0.0.1` where the request allowed it |
+| the system | exactly the nodes with `role` in `{gateway, reverseProxy}` and, by request, `frontend` keep `exposure = published`; no `exposure = unresolved` anywhere |
+
+**Gates**:
+
+1. The causes are gone, and `DeploymentCoverage` still reports the same
+   nodes — a patch that resolves exposure by deleting a service from compose
+   clears a cause and loses a node, and the coverage line is what shows it.
+2. Build in the worktree (unchanged, for a compose-only patch — but the gate
+   runs regardless).
+3. Build on a clean checkout.
+4. The system starts, and **two probes from the host**: the gateway answers,
+   and a direct request to a formerly published backend port is refused. The
+   second is the negative direction, and it is the one that proves the patch
+   did what the model says.
+
+**What the corpus can verify**: all of it. Eleven published mappings, every
+one bound to all interfaces, and an NGINX node already present to route
+through. The expected report after the patch: one or two published nodes, the
+rest internal, three frontends listed by request.
+
+**What it cannot verify**: Kubernetes. The ten manifests declare no `ingress`
+and no `Service` type, so the Kubernetes deployment of this system is not
+judged before and not judged after — A4, and the report has to say that the
+verdict is about the compose deployment only.
+
+**Dependency**: the whole step rests on §5's open question — whether the
+operation DSL accepts aspects on containers. Until it is answered, there is no
+`PublishedPort` in a model, no finding, and nothing for a resolution to act on.
+
+## 10. Not in this plan
 
 - **Kubernetes.** `ingress`, `Service` of type `LoadBalancer`, and
   `NetworkPolicy` are the same question in another file; A4, and this sample
@@ -153,7 +227,7 @@ at all.
   are a finding here like any other published non-gateway port; that both of
   them are *also* plaintext is §3.7's business and already reported there.
 
-## 10. Open questions
+## 11. Open questions
 
 - **Is a frontend a finding?** All three frontends publish a port and are meant
   to be reached from outside. `role` would need a `frontend` value, and MRF has

@@ -4,6 +4,17 @@
 holds.** The reader that would supply the facts is already written; what is
 missing is a classifier, two aspects and a rule.
 
+**Status 2026-12-11**: §3 to §7 are built, measured and kept on
+`backup/hardcoded-secrets-2026-12-07` in both repositories (MRF `18d1305`,
+LEMMA `f2f3aa96`), not yet on `dev`: `mrf/utilities/secrets.py`,
+`credentials.py` in the communication plugin, the `ConfiguredCredential` aspect,
+`HardcodedSecretsDetector`, fixture `s2s-credentials`, and
+`docs/hardcoded-secrets.md` with the measurement — **10 credentials in 4
+services over 3 causes** on Lakeside Mutual, one more than §7 below counted
+and one service fewer, because `customer-self-service-backend` carries
+`apikey.value` too and `token.header` was correctly not reported. §9 is the
+step that remains.
+
 ## 1. The smell
 
 Ponce et al. §3.6: credentials — passwords, tokens, keys — kept in plain form in
@@ -148,7 +159,83 @@ fixture** — one service with `${DB_PASSWORD}` and one with a vault reference.
 | Blocks | nothing |
 | Size | small. Smallest of the ten |
 
-## 9. Not in this plan
+## 9. The resolution
+
+The fourth step, built the way §3.7's is (ADR-0010): an AI authors a patch in
+a throwaway worktree, the toolchain re-reconstructs the system and decides
+whether the cause is gone. Nothing below changes the model, and nothing is
+applied to the user's tree.
+
+**Refactoring**: *Encrypt Secrets at Rest* — in practice, the credential leaves
+the repository and reaches the process from a secret store or the environment,
+and the configuration keeps only a reference.
+
+**One invocation covers one cause, `credential:<kind>`**: every
+`spring.datasource.password` of the system in one patch, every broker
+credential in another. The store decides the recipe, not the service.
+
+**Skill**: `resolve-hardcoded-secrets`, beside
+`resolve-non-secured-communication` in `refactoring-plugin/skills/`, citing
+§3.6. Its references, by where the credential has to go:
+
+| Recipe | Covers |
+|---|---|
+| `references/spring-placeholder.md` | `${NAME}` in `application.properties`, with a default **only** where the value is not a credential |
+| `references/compose-secrets.md` | `secrets:` and `env_file` in `docker-compose.yml`; never a literal under `environment:` |
+| `references/node-config.md` | a Node service's `config.json`, which reads from `process.env` instead |
+| `references/local-development.md` | an untracked `.env` from a committed `.env.example`, so the system still starts on a clean checkout |
+
+**Invariants, in the system prompt and settled by verification**, not in the
+skill:
+
+- Never write the credential value anywhere that is committed. Moving `sa` from
+  `application.properties` into `docker-compose.yml` `environment:` is the same
+  smell one file further out, and the §4 reader does not see it — so the finding
+  would clear while nothing changed. The verify step therefore also greps the
+  patch for every literal the baseline reported.
+- Never weaken a credential to make a test pass: no empty password, no
+  `permitAll`, no disabled API-key filter.
+- Never edit a `.services`, `.data` or `.operation` file.
+
+**Definition of done, in MRF's recognition rules**:
+
+| Cause | Done when MRF reconstructs |
+|---|---|
+| `credential:database` | every `ConfiguredCredential` with `kind = database` has `valueForm = placeholder`, and none `literal` |
+| `credential:apiKey` | the same for `kind = apiKey`, on the callee **and** the callers — a key moved out of `customer-core` and left literal in the two services that send it is half a patch |
+| `credential:broker` | the same for `kind = broker`, and RiskManagement's `config.json` reads from the environment (its `MessageQueue` still says `credentialsConfigured = "true"`) |
+
+**Gates**, all four, as `verify-refactoring.sh` runs them for §3.7:
+
+1. The cause's findings are **gone** after re-reconstruction and detection —
+   not fewer. A count that merely fell means a credential was missed.
+2. The build is green in the worktree.
+3. The build is green on a **clean checkout** of the patch, with no `.env`
+   present. This is where a patch that made a test read a secret file fails.
+4. The system starts under compose, with the secrets supplied through the
+   mechanism the patch introduced, and the API-key check still answers `401`
+   to a request without a key — the probe §3.8's measurement already has.
+
+**What the corpus can verify**: everything. Lakeside Mutual is the one system
+whose positive case needs no fixture — ten credentials, three causes, measured —
+and after the patch the expected report is `0 literal, 10 placeholder, 0 not
+decidable`, with RiskManagement still counted apart because its credential is
+not in a file the reader opens. That last line is deliberate: the resolution of
+this smell makes RiskManagement neither better nor worse in the report, and a
+patch that silently "fixed" the count there would be acting on a service the
+detection never looked at, which the preconditions forbid.
+
+**What it cannot verify**: whether the secret store itself is adequate. The
+toolchain sees that a value is referenced, never where the reference resolves,
+and that is A5's territory.
+
+**Pitfall this smell adds to the folder**: a credential with a default —
+`${DB_PASSWORD:sa}` — is a placeholder to the reader and a literal to anyone
+who runs the system without setting it. The reader reports `valueForm =
+placeholder` and a `default` field is worth adding to the fact before the
+resolution ships, so the detection can judge it as what it is.
+
+## 10. Not in this plan
 
 - **Scanning source code for literal credentials.** A password in a `.java`
   string is the same smell, and finding it means reading every string literal in
@@ -164,7 +251,7 @@ fixture** — one service with `${DB_PASSWORD}` and one with a vault reference.
   then sets to a literal is the smell one level out, and this plan judges it
   clean — stated here so the limit is in the record rather than discovered later.
 
-## 10. Open questions
+## 11. Open questions
 
 - **Does `apikey.validkeys` holding three keys become one fact or three?** One
   property, one fact, is the cheaper answer and loses the count. Three facts
