@@ -1,0 +1,30 @@
+proposal      2026-12-14 rc7-credential-apikey
+purpose       The second cause of §3.6 on Lakeside Mutual: the API key the
+              one cause of three. The database password of every Java service
+              leaves the repository; the API keys and the broker credential are
+              separate causes and separate proposals.
+smell         Hardcoded secrets (Ponce et al. 2022, 3.6)
+refactoring   Encrypt Secrets at Rest
+cause         credential:apiKey
+skill         resolve-hardcoded-secrets (loaded, copied verbatim as skill.md)
+base          94e6531  (rc6 applied: the database cause, so the two patches stack)
+note          Judged from the operation model: the facts sit on the containers,
+              and AppContainer and CustomerCoreContainer are two compose
+              services built from one module, so five findings on five nodes
+              are four configuration files.
+
+model         (written by hand, not by the AI; the skill was followed as a checklist)
+
+patch         written by hand on 2026-12-14, following the skill as a checklist;
+              commits 6d9618a (rc6) and 20b2cbd (rc7) on
+              refactoring/2026-12-14-rc6-credentials of the sample system
+smell gate    12 -> 2 credentials kept in the repository, measured on the
+              patched tree with rc6 and rc7 applied: credential:database and
+              credential:apiKey gone, credential:broker (2) untouched, 10
+              credentials referenced from the environment
+secrets gate  none of the four literal values appears on an added line of
+              either patch
+tests         ./mvnw test green in all four Java services on the patched tree
+              with no .env present (not yet on a fresh worktree)
+start gate    not run; tools/verify-refactoring.sh runs it with
+              scripts/generate-secrets.sh
