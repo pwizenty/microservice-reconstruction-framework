@@ -12,6 +12,9 @@ which is why it was built first of the nine that were planned in
 
 The plan this implements is [`smells/3-6-hardcoded-secrets.md`](smells/3-6-hardcoded-secrets.md).
 This file is what was built, what it measured, and where its view ends.
+The repair of the sample system and its measurement are in
+[`hardcoded-secrets-protocol.md`](hardcoded-secrets-protocol.md), written for a
+validation package.
 
 ## 1. What decides the smell
 
