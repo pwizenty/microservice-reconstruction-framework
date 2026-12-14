@@ -48,8 +48,7 @@
         "tlsEnabled": "false",
         "valueSource": "src/publisher/src/main/resources/application.properties"
       }
-    ],
-    "credentials": []
+    ]
   },
   "Subscriber": {
     "transport": null,
@@ -90,7 +89,6 @@
         "tlsEnabled": "false",
         "valueSource": "src/subscriber/src/main/resources/application.properties"
       }
-    ],
-    "credentials": []
+    ]
   }
 }

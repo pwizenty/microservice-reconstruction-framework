@@ -17,6 +17,14 @@ from mrf.modules.operation import DeployedService, NodeType, OperationNode
 from mrf.modules.service import Microservice
 from mrf.plugins.common.common_plugin import Data
 from mrf.plugins.reconstruction_plugin import Plugin
+from mrf.plugins.service.communication.configuration import (
+    ServiceConfiguration,
+    read_configurations,
+)
+from mrf.plugins.service.communication.credentials import (
+    configured_credentials,
+    credential_data,
+)
 from mrf.utilities.command_line import SourceFile
 from mrf.utilities.docker import (
     APPLICATION_PROPERTIES,
@@ -54,6 +62,9 @@ class DockerPlugin(Plugin):
         self.build_directories: dict[str, str] = {}
         # Compose specification each node was reconstructed from.
         self.defining_files: dict[str, str] = {}
+        # Configuration of every service module, read once per run, for the
+        # credential-shaped properties of what a container deploys.
+        self.configurations: dict[str, ServiceConfiguration] = {}
 
     def file_types(self) -> list[str]:
         """Return the file suffixes this plugin analyses.
@@ -96,6 +107,7 @@ class DockerPlugin(Plugin):
         # system itself, the deeper ones are alternatives for it, so the
         # shallowest wins and the others only add nodes it does not define.
         compose_files.sort(key=lambda f: (len(PurePath(f.path).parts), f.path))
+        self.configurations = read_configurations(source_files)
         for compose_file in compose_files:
             self.__reconstruct_compose_file(compose_file, source_files)
         return self.nodes
@@ -162,6 +174,7 @@ class DockerPlugin(Plugin):
                     directory, source_files
                 )
                 self.__assign_configuration(node, directory, source_files)
+                self.__assign_credentials(node, directory)
             node.origin_file = compose_file.path
             self.nodes.append(node)
 
@@ -265,6 +278,25 @@ class DockerPlugin(Plugin):
         data = Data(SERVICE_PROPERTIES)
         data.values = values
         node.data.append(data)
+
+    def __assign_credentials(self, node: OperationNode, directory: str) -> None:
+        """Attach the credential-shaped configuration of what a node deploys.
+
+        The facts for smell §3.6 of Ponce et al. (2022), *Hardcoded secrets*,
+        on the container rather than on the microservice: the configuration
+        file is what the container ships, and the secret store the refactoring
+        moves a value into is a deployment concern. Every service module below
+        the build directory contributes, in a fixed order, so a build context
+        holding two modules reports both.
+
+        The value itself is never reconstructed; see
+        :mod:`mrf.plugins.service.communication.credentials`.
+        """
+        for module in sorted(self.configurations):
+            if not self.__lies_below(module, directory):
+                continue
+            for credential in configured_credentials(self.configurations[module]):
+                node.data.append(credential_data(credential))
 
     def __read_node_configuration(
         self, directory: str, source_files: list[SourceFile]

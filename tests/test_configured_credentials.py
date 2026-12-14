@@ -40,7 +40,7 @@ from mrf.utilities.secrets import (
     VALUE_FORM_PLACEHOLDER,
 )
 
-from tests.test_communication_plugin import reconstruct_communication
+from tests.test_golden import reconstruct_pipeline
 
 FIXTURE_ROOT = pathlib.Path(__file__).parent / "fixtures"
 
@@ -316,7 +316,11 @@ class TestReadingAServiceConfiguration:
 
 @pytest.mark.golden
 class TestTheValueNeverLeavesTheSources:
-    """The hard rule of this fact, asserted over the serialised facts."""
+    """The hard rule of this fact, asserted over the serialised facts.
+
+    The facts sit on the operation nodes, so the whole pipeline runs and the
+    operation phase's output is what is searched.
+    """
 
     def test_no_credential_value_reaches_the_facts(self) -> None:
         """The fixture states four literal credentials. None of them is reported.
@@ -326,7 +330,7 @@ class TestTheValueNeverLeavesTheSources:
         the smell worse.
         """
         reported = json.dumps(
-            reconstruct_communication(FIXTURE_ROOT / "s2s-credentials")
+            reconstruct_pipeline(FIXTURE_ROOT / "s2s-credentials")["operation"]
         )
 
         assert "spring.datasource.password" in reported
@@ -342,7 +346,7 @@ class TestTheValueNeverLeavesTheSources:
         a value, so it stays out.
         """
         reported = json.dumps(
-            reconstruct_communication(FIXTURE_ROOT / "s2s-credentials")
+            reconstruct_pipeline(FIXTURE_ROOT / "s2s-credentials")["operation"]
         )
 
         assert "ACTIVEMQ_PASSWORD" in reported

@@ -12,8 +12,7 @@
         "tlsEnabled": "false",
         "valueSource": "src/callee/src/main/resources/application.properties"
       }
-    ],
-    "credentials": []
+    ]
   },
   "Caller": {
     "transport": "plaintext",
@@ -33,7 +32,6 @@
     ],
     "endpoints": [],
     "channels": [],
-    "server": [],
-    "credentials": []
+    "server": []
   }
 }

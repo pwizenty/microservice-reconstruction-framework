@@ -10,7 +10,11 @@ real system is copied into this repository, so `fixture-api-key` stands where
 Lakeside Mutual has a key.
 
 Compared by `tests/test_communication_plugin.py` against
-`expected_communication.json`.
+`expected_communication.json` for the server endpoints, and by
+`tests/test_golden.py` against `expected_pipeline.json` for the credential
+facts, which the Docker plugin attaches to the container that deploys each
+service - hence the `docker-compose.yml` with one `build:` per service and a
+one-line `Dockerfile` each.
 
 ## What it exercises
 
@@ -27,7 +31,7 @@ the whole smell, so each of the three forms gets a service.
 
 ## What it asserts by absence
 
-No value appears anywhere in `expected_communication.json`. Not `sa`, not
+No value appears anywhere in `expected_pipeline.json`. Not `sa`, not
 `secret`, not `changeit`, not `fixture-api-key`. That is the point of the fact
 and `test_configured_credentials.py` asserts it over the whole serialised
 model, as the Node fixture does for a broker's credential.

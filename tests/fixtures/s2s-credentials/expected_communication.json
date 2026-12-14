@@ -12,23 +12,6 @@
         "tlsEnabled": "false",
         "valueSource": "src/injected/src/main/resources/application.properties"
       }
-    ],
-    "credentials": [
-      {
-        "hasDefault": "true",
-        "kind": "broker",
-        "placeholder": "ACTIVEMQ_PASSWORD",
-        "property": "spring.activemq.password",
-        "valueForm": "placeholder",
-        "valueSource": "src/injected/src/main/resources/application.properties"
-      },
-      {
-        "kind": "database",
-        "placeholder": "DB_PASSWORD",
-        "property": "spring.datasource.password",
-        "valueForm": "placeholder",
-        "valueSource": "src/injected/src/main/resources/application.properties"
-      }
     ]
   },
   "Literal": {
@@ -42,32 +25,6 @@
         "port": "8081",
         "protocol": "http",
         "tlsEnabled": "false",
-        "valueSource": "src/literal/src/main/resources/application.properties"
-      }
-    ],
-    "credentials": [
-      {
-        "kind": "apiKey",
-        "property": "apikey.value",
-        "valueForm": "literal",
-        "valueSource": "src/literal/src/main/resources/application.properties"
-      },
-      {
-        "kind": "broker",
-        "property": "spring.activemq.password",
-        "valueForm": "literal",
-        "valueSource": "src/literal/src/main/resources/application.properties"
-      },
-      {
-        "kind": "database",
-        "property": "spring.datasource.password",
-        "valueForm": "literal",
-        "valueSource": "src/literal/src/main/resources/application.properties"
-      },
-      {
-        "kind": "unclassified",
-        "property": "unrecognised.service.credentials",
-        "valueForm": "literal",
         "valueSource": "src/literal/src/main/resources/application.properties"
       }
     ]
@@ -84,27 +41,6 @@
         "protocol": "http",
         "tlsEnabled": "false",
         "valueSource": "src/store/src/main/resources/application.properties"
-      }
-    ],
-    "credentials": [
-      {
-        "kind": "keyStore",
-        "property": "server.ssl.key-store-password",
-        "valueForm": "literal",
-        "valueSource": "src/store/src/main/resources/application.properties"
-      },
-      {
-        "kind": "database",
-        "property": "spring.datasource.password",
-        "valueForm": "empty",
-        "valueSource": "src/store/src/main/resources/application.properties"
-      },
-      {
-        "kind": "database",
-        "profile": "test",
-        "property": "spring.datasource.password",
-        "valueForm": "literal",
-        "valueSource": "src/store/src/main/resources/application-test.properties"
       }
     ]
   }

@@ -23,10 +23,6 @@ from mrf.plugins.service.communication.configuration import (
     module_of,
     read_configurations,
 )
-from mrf.plugins.service.communication.credentials import (
-    ConfiguredCredential,
-    configured_credentials,
-)
 from mrf.plugins.service.communication.detectors import (
     DETECTORS,
     MESSAGING_DETECTORS,
@@ -80,13 +76,6 @@ from mrf.utilities.communication import (
 )
 from mrf.utilities.java_utils import get_class_from_tree, get_class_name, load_classes
 from mrf.utilities.node import MESSAGE_QUEUE
-from mrf.utilities.secrets import (
-    CONFIGURED_CREDENTIAL,
-    HAS_DEFAULT,
-    KIND,
-    PLACEHOLDER,
-    VALUE_FORM,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -188,7 +177,6 @@ class CommunicationPlugin(Plugin):
             # TLS is the other half of the smell. CustomerCore of Lakeside
             # Mutual is exactly that service.
             microservice.data.extend(self.__to_server_data(module))
-            microservice.data.extend(self.__to_credential_data(module))
             microservice.data.extend(
                 self.__to_channel_data(module, microservice, peers)
             )
@@ -253,51 +241,6 @@ class CommunicationPlugin(Plugin):
             values[CLIENT_AUTH] = endpoint.client_auth
         if endpoint.value_source is not None:
             values[VALUE_SOURCE] = endpoint.value_source
-        data.values = values
-        return data
-
-    def __to_credential_data(self, module: str) -> list[Data]:
-        """The credential-shaped properties of a service, one entry each.
-
-        Beside the connectors and for the same reason: a service that calls
-        nothing still configures a database password, and §3.6 of Ponce et al.
-        (2022) is about what the repository holds rather than about who talks
-        to whom.
-
-        Args:
-            module (str): Module directory of the service
-
-        Returns:
-            [Data]: One entry per credential-shaped property
-        """
-        configuration = self.configurations.get(module)
-        if configuration is None:
-            return []
-        return [
-            self.__from_credential(credential)
-            for credential in configured_credentials(configuration)
-        ]
-
-    def __from_credential(self, credential: ConfiguredCredential) -> Data:
-        """One credential-shaped property as meta-data.
-
-        The value is absent by design, not by omission: see
-        :mod:`mrf.plugins.service.communication.credentials`.
-        """
-        data = Data(CONFIGURED_CREDENTIAL)
-        values = {
-            PROPERTY: credential.property_name,
-            KIND: credential.kind,
-            VALUE_FORM: credential.value_form,
-        }
-        if credential.placeholder is not None:
-            values[PLACEHOLDER] = credential.placeholder
-        if credential.profile is not None:
-            values[PROFILE] = credential.profile
-        if credential.value_source is not None:
-            values[VALUE_SOURCE] = credential.value_source
-        if credential.has_default:
-            values[HAS_DEFAULT] = "true"
         data.values = values
         return data
 

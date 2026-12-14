@@ -24,7 +24,9 @@ Before claiming a task is done: ruff, mypy and pytest must pass. Show the output
 - `mrf/modules/reconstruction_handler.py` – orchestrates phases: domain data → services → operation
 - `mrf/plugins/` – technology plugins implementing `Plugin` ABC (`reconstruction_plugin.py`)
   - `data/java/` – domain data from JPA entities; `service/spring/` – services/REST interfaces
-  - `operation/docker/` – operation nodes from Compose/Dockerfiles (ADR-0008); needs the system root as `-t`
+  - `operation/docker/` – operation nodes from Compose/Dockerfiles (ADR-0008); needs the system root as `-t`.
+    Also attaches the credential-shaped configuration of what a container deploys
+    (`ConfiguredCredential`, smell §3.6): the facts live on the node, not the microservice
   - `service/communication/` – the interaction surface of a service as meta-data on
     the microservice (ADR-0009): outgoing calls and their transport, the queues it
     produces to or consumes from, and the ports it answers on. One detector per

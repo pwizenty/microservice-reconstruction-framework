@@ -1,0 +1,13 @@
+version: "3"
+services:
+  literal:
+    build: literal
+    image: example/literal
+
+  injected:
+    build: injected
+    image: example/injected
+
+  store:
+    build: store
+    image: example/store

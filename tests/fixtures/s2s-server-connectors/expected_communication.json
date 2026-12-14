@@ -20,7 +20,6 @@
         "tlsEnabled": "false",
         "valueSource": "src/secured/src/main/resources/application.properties"
       }
-    ],
-    "credentials": []
+    ]
   }
 }

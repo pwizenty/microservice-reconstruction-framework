@@ -39,8 +39,19 @@ nothing in MRF is named `insecure` or carries a severity.
 
 | | |
 |---|---|
-| MRF | `ConfiguredCredential`: `property`, `kind`, `valueForm`, `placeholder`, `hasDefault`, `profile`, `valueSource` |
-| LEMMA | `HardcodedSecretsDetector`: literal is a finding, placeholder is clean unless it carries a default, empty is not decidable, and no fact at all is *not looked at* |
+| MRF | `ConfiguredCredential` on the **operation node** that deploys the service: `property`, `kind`, `valueForm`, `placeholder`, `hasDefault`, `profile`, `valueSource` |
+| LEMMA | `HardcodedSecretsDetector`, over the operation model: literal is a finding, placeholder is clean unless it carries a default, empty is not decidable, and a node with no fact at all is *not looked at* |
+
+**Why the node and not the microservice.** The configuration file is what the
+container ships, and the secret store the refactoring moves a value into is a
+deployment concern: `docker-compose.yml` `secrets:`, an `env_file`, a
+Kubernetes `Secret`. A service model says what a service offers and requires;
+where its credentials sit is a property of how it is deployed. So the fact is
+reconstructed by the Docker plugin, for every service module below a
+container's build directory, and lives in the `operation` collection and the
+operation model. The consequence is stated rather than hidden: **a service
+with no container in a compose file carries no credential fact**, and a run
+without the Docker plugin reconstructs none.
 
 ## 3. What MRF reads
 
@@ -57,7 +68,8 @@ What was added is the classification and the form:
 |---|---|
 | `mrf/utilities/secrets.py` | the name tables and the vocabulary, as `sping.py` holds Spring's |
 | `mrf/plugins/service/communication/credentials.py` | `configured_credentials`, `is_credential`, `kind_of`, `value_form` |
-| `communication_plugin.py` | one `Data` entry per credential, beside the server endpoints |
+| `credentials.py` | `credential_data`, the fact as meta-data, which the Docker plugin attaches |
+| `docker_plugin.py` | one `Data` entry per credential on the container, for every service module below its build directory |
 
 ### The classifier keys on segments, not substrings
 
@@ -120,37 +132,54 @@ without setting the name, and the detection has to be able to judge it.
 ## 4. What the LEMMA side does
 
 A fact that no technology model declares as an aspect is dropped from every
-generated model, silently and by design. So the aspect comes first:
+generated model, silently and by design. So the aspect comes first - in
+`deployment_base.technology`, as an **operation aspect for containers and
+infrastructure nodes**, because the fact sits on the node:
 
 ```text
-aspect ConfiguredCredential for microservices {
+aspect ConfiguredCredential for containers, infrastructure {
     string property;
     string kind;
     string valueForm;
     string placeholder;
+    string hasDefault;
     string profile;
 }
 ```
 
-Not `<singleval>`: four of Lakeside Mutual's services declare more than one
-credential, and `checkUniqueAspects` of the Service DSL would make the second
-one unrepresentable. `valueSource` stays undeclared, as it does for
+Not `<singleval>`: a container ships several credentials, and
+`checkAspectUniqueness` of the Operation DSL would make the second one
+unrepresentable. `valueSource` stays undeclared, as it does for
 `ServerEndpoint`: the reconstruction records an absolute path and a generated
 model has to be identical on every machine.
 
-In a generated model it reads:
+`LemmaOperationGenerator` carries a node's meta-data over as operation aspects
+the way the service generator does for a microservice - only what the
+deployment technology model declares for the node's join point - and the
+operation extractor writes the values (it used to drop every aspect's). In a
+generated operation model it reads:
 
 ```text
-@technology(javaWithSpring)
-@javaWithSpring::_aspects.ServerEndpoint(connector = "server", port = "8110", ^protocol = "http", tlsEnabled = false)
-@javaWithSpring::_aspects.ConfiguredCredential(property = "apikey.validkeys", kind = "apiKey", valueForm = "literal")
-@javaWithSpring::_aspects.ConfiguredCredential(property = "spring.datasource.password", kind = "database", valueForm = "literal")
-public functional microservice com.lakesidemutual.customercore.CustomerCore {
+@technology(deploymentBase)
+container CustomerCoreContainer
+    deployment technology deploymentBase::_deployment.Kubernetes
+    with operation environment "openjdk:21-slim-buster"
+    deploys CustomerCore::com.lakesidemutual.customercore.CustomerCore {
+    aspects {
+        deploymentBase::_aspects.ConfiguredCredential(property = "apikey.validkeys", kind = "apiKey", valueForm = "literal");
+        deploymentBase::_aspects.ConfiguredCredential(property = "spring.datasource.password", kind = "database", valueForm = "literal");
+    }
+    default values {
+        springApplicationName = "customer-core"
+        serverPort = 8110
+    }
+}
 ```
 
-`HardcodedSecretsDetector` in `de.fhdo.lemma.servicedsl.smells` then judges it,
-beside the channel detector and sharing nothing with it but the report and
-`RootCause`:
+`HardcodedSecretsDetector` in `de.fhdo.lemma.servicedsl.smells` then judges the
+nodes of the operation model, beside the channel detector judging the service
+models and sharing nothing with it but the report and `RootCause`. A run
+without an operation model judges no credential and says so:
 
 | `valueForm` | Outcome |
 |---|---|
@@ -158,12 +187,12 @@ beside the channel detector and sharing nothing with it but the report and
 | `placeholder` | judged clean - what the deployment puts behind the name is the smell one level out |
 | `placeholder` with `hasDefault = true` | a **finding**: `${DB_PASSWORD:sa}` is `sa` for whoever does not set the name, so the credential is in the repository under a form that reads as referenced |
 | `empty` | **not decidable**: an empty password is a store's default on one system and injected on another |
-| no `ConfiguredCredential` on a service | **not looked at**, counted apart |
+| no `ConfiguredCredential` on a node | **not looked at**, counted apart |
 
 Three outcomes and a count of what was never looked at, as the channel rule has.
-The last row is what keeps the result honest: a service that holds no credential
-and a service whose configuration was never read are indistinguishable in the
-models.
+The last row is what keeps the result honest: a node that ships no credential
+and a node whose configuration was never read are indistinguishable in the
+models, and an infrastructure node is always the second kind.
 
 Findings group by the **store**: `credential:database`, `credential:apiKey`,
 `credential:broker`. Moving every database password of a system into a secret
@@ -177,19 +206,27 @@ names the kind of store and not the instance.
 At `622632f`, the unpatched baseline, reconstructed and generated in full:
 
 ```text
-10 credentials in 4 services, every one stated in the repository, over 3 causes
+12 credentials on 5 nodes, every one stated in the repository, over 3 causes
 
-   database   spring.datasource.password   CustomerCore, CustomerManagement,
-                                           CustomerSelfService, PolicyManagement
-   apiKey     apikey.validkeys             CustomerCore
-              apikey.value                 CustomerManagement, CustomerSelfService,
-                                           PolicyManagement
-   broker     spring.activemq.password     CustomerSelfService, PolicyManagement
+   database   spring.datasource.password   AppContainer, CustomerCoreContainer,
+                                           CustomerManagementBackendContainer,
+                                           CustomerSelfServiceBackendContainer,
+                                           PolicyManagementBackendContainer
+   apiKey     apikey.validkeys             AppContainer, CustomerCoreContainer
+              apikey.value                 the three other backends
+   broker     spring.activemq.password     CustomerSelfServiceBackendContainer,
+                                           PolicyManagementBackendContainer
 
    0 referenced from the environment
    0 not decidable
-   1 service with no credential fact
+   3 nodes with no credential fact
 ```
+
+Twelve rather than the ten properties the configuration files hold, because
+the compose file builds the Customer Core twice - `customer-core` and the
+NGINX demonstration's `app` - and each container ships the configuration. A
+credential is counted once per node that ships it; the causes stay three,
+because the cause is the store.
 
 Three things in that result are worth more than the count.
 
@@ -205,12 +242,14 @@ apikey.value=…
 So the smell is not an artefact of the rule; the authors of the system wrote
 down that it is one.
 
-**The service with no credential fact is RiskManagement, and that is not clean.**
-It is configured for an authenticated broker - its `MessageQueue` aspect says
-`credentialsConfigured = "true"` - and the credential sits in a `config.json`
-that the configuration reader does not read. Counted apart, which is what it is.
-Had it been reported as clean, the only service in the system whose credential
-the reconstruction cannot see would have been the one the report cleared.
+**The container with no credential fact is the Risk Management server's, and
+that is not clean.** Its service is configured for an authenticated broker -
+the `MessageQueue` aspect says `credentialsConfigured = "true"` - and the
+credential sits in a `config.json` that the configuration reader does not
+read. Counted apart, which is what it is. Had it been reported as clean, the
+only service in the system whose credential the reconstruction cannot see
+would have been the one the report cleared. The two infrastructure nodes are
+counted apart for the same reason: their configuration is their own.
 
 **The negative case is fixture-only.** No service of either sample system states
 a credential as a placeholder, exactly as no service of either configures TLS.

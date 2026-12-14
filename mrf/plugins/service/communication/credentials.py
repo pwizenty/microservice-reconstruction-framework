@@ -22,20 +22,27 @@ decision belongs to the LEMMA validation.
 import logging
 from dataclasses import dataclass
 
+from mrf.plugins.common.common_plugin import Data
 from mrf.plugins.service.communication.configuration import (
     ServiceConfiguration,
     is_placeholder,
     split_placeholder,
 )
+from mrf.utilities.communication import PROFILE, PROPERTY, VALUE_SOURCE
 from mrf.utilities.secrets import (
+    CONFIGURED_CREDENTIAL,
+    HAS_DEFAULT,
+    KIND,
     KIND_PREFIXES,
     KIND_SEGMENTS,
     KIND_UNCLASSIFIED,
     NOT_SECRET_SEGMENTS,
+    PLACEHOLDER,
     SECRET_OWNER_SEGMENTS,
     SECRET_SEGMENTS,
     SECRET_VALUE_SEGMENTS,
     SEGMENT_SEPARATOR,
+    VALUE_FORM,
     VALUE_FORM_EMPTY,
     VALUE_FORM_LITERAL,
     VALUE_FORM_PLACEHOLDER,
@@ -184,6 +191,38 @@ def value_form(value: str) -> tuple[str, str | None]:
         name, _ = split_placeholder(text)
         return VALUE_FORM_PLACEHOLDER, name or None
     return VALUE_FORM_LITERAL, None
+
+
+def credential_data(credential: ConfiguredCredential) -> Data:
+    """One credential-shaped property as meta-data.
+
+    Attached to the operation node that deploys the service, because the
+    configuration file is what the container ships and the secret store the
+    refactoring moves the value into is a deployment concern. The value is
+    absent by design, not by omission: see the module docstring.
+
+    Args:
+        credential: The credential, as :func:`configured_credentials` reads it
+
+    Returns:
+        Data: The fact, under the name the LEMMA technology model declares
+    """
+    data = Data(CONFIGURED_CREDENTIAL)
+    values = {
+        PROPERTY: credential.property_name,
+        KIND: credential.kind,
+        VALUE_FORM: credential.value_form,
+    }
+    if credential.placeholder is not None:
+        values[PLACEHOLDER] = credential.placeholder
+    if credential.profile is not None:
+        values[PROFILE] = credential.profile
+    if credential.value_source is not None:
+        values[VALUE_SOURCE] = credential.value_source
+    if credential.has_default:
+        values[HAS_DEFAULT] = "true"
+    data.values = values
+    return data
 
 
 def has_default(value: str) -> bool:
