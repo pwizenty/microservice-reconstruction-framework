@@ -227,3 +227,62 @@ request would be a different experiment, and none has been run.
 | `docs/smells/3-6-hardcoded-secrets.md` (branch `docs/smell-reconstruction-plans`) | the plan, written before the detection existed |
 | LEMMA `de.fhdo.lemma.reconstruction/test/expected/lakeside-mutual/operation/architecture.operation` | the accepted operation model, guarding that the facts reach the model with their values |
 | LEMMA `de.fhdo.lemma.servicedsl.smells/test/fixtures/credentials.operation` | the fixture the rule is tested against, every outcome once |
+
+## 10. Addendum, 2026-12-15: a generated run of all three causes
+
+Section 8 closes with *none has been run*. One has since, and it changes two
+statements above: a model-generated proposal exists for every cause, and the
+`inplace` and `starts` gates have passed for a credential patch.
+
+**How it differs from sections 4 and 5.** The three proposals were generated
+by the model, not written by hand; they went through the LEMMA quickfix path
+- `RefactoringRequests.ofCredentials`, `PromptBuilder`, `ClaudeCliProposer`,
+`ProposalApplier` - driven headlessly by a small Java driver that passes the
+dialog's two answers as arguments. The dialog itself was not exercised. One
+worktree of `622632f`; each proposal based on the commit the previous one was
+applied as; mechanism `configtree` (Docker secrets, Spring `configtree`) for
+every cause; model `claude-fable-5-1`, Claude Code CLI 2.1.292. After each
+patch the tree was reconstructed into a dropped database, generated and judged
+as in section 8, and `verify-refactoring.sh` ran with `--base` at the patch's
+base commit.
+
+| Stage | Base | Commit | Kept in repository | Referenced | §3.7 findings |
+|---|---|---|---|---|---|
+| baseline | — | `622632f` | 12 | 0 | 11 |
+| `credential:database` | `622632f` | `64ed9e8` | 7 | 5 | 11 |
+| `credential:apiKey` | `64ed9e8` | `681ff1d` | 2 | 10 | 11 |
+| `credential:broker` | `681ff1d` | `4fd0d11` | **0** | **12** | 11 |
+
+Not decidable 0 and nodes with no credential fact 3 at every stage.
+
+| Proposal | Turns | Duration | Cost | Patch | Verdict |
+|---|---|---|---|---|---|
+| database | 126 | 690 s | 6.59 USD | 488 lines, 13 files | REPAIR COMPLETE, 5 passed, 0 failed, 0 skipped |
+| apiKey | 103 | 439 s | 4.37 USD | 569 lines, 14 files | REPAIR COMPLETE, 5 passed, 0 failed, 0 skipped |
+| broker | 140 | 737 s | 6.85 USD | 440 lines, 10 files | REPAIR COMPLETE, 5 passed, 0 failed, 0 skipped |
+
+**What it establishes beyond section 6.** The build gates and the start gate
+hold for a credential patch, three times, from a clean checkout. The broker
+cause, left open in section 4, is resolved at the model level.
+
+**What it still does not establish.** `configtree` moves a value into a Docker
+secrets file the deployment mounts; that is out of the repository and out of
+the environment, but not encrypted at rest, so the first bullet of section 6
+stands. And after the broker patch the Node consumer's `MessageQueue` fact
+reads `credentialsConfigured = "false"` where the baseline read `"true"`: the
+patch moved the value out of `config.json`, and the reader, which never opened
+the value, now sees no credential there at all. The detection counts the node
+as *no credential fact* in both states; whether the Node service still
+authenticates to the broker was confirmed only by the `starts` gate, which
+reports no unreachable peer, not by a fact.
+
+**Environment.** MRF `b3a162e`, LEMMA `6b20c234`, both branch
+`feat/hardcoded-secrets`; otherwise as section 7. Date 2026-12-14, about 40
+minutes end to end including the three reconstructions and verifications.
+
+**Artefacts.** Not in this repository. The three records - `request.md`,
+`constraints.md`, `skill.md`, `patch.diff`, `notes.md`, `model.txt`,
+`result.json`, `verification.md` each - sit beside the sample's clone in
+`lemma-refactorings-e2e/`, and the three commits on its branch
+`e2e/hardcoded-secrets`. The four reports and operation models of the stages
+were kept with the driver, outside both repositories.
