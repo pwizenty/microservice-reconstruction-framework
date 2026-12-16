@@ -9,7 +9,7 @@ something other than the order it was written in. Items marked **decision**
 need an answer before they can be started; items marked **blocked** cannot be
 tested against any system available here.
 
-Last reviewed 2026-10-22.
+Last reviewed 2026-12-16.
 
 ## Done, for context
 
@@ -33,6 +33,7 @@ So the list below reads as the remainder rather than as the whole picture.
 | Experiment protocol | `experiment-protocol.md`: all ten generation runs including the three not reported, the thirty verification entries and why they exist, the environment, the seven defects found in the measuring apparatus, and the consolidated evidence |
 | Monitoring regression, found and repaired | `monitoring-regression.md`: resolving the Customer Core's connector breaks the monitoring scrape, which no finding reports in either direction. Caught by the declared-loss field, quantified by a runtime test, and repaired by rc5 - the first proposal whose input is a declared loss rather than a finding |
 | Channel inventory, by hand | `channel-inventory-lakeside-mutual.md`: every communication path of Lakeside Mutual at `622632f`, enumerated from the sources without consulting the reconstruction. Fourteen in scope, ten carried by the models, and the four that are not are all the monitoring channels |
+| **Hardcoded secrets, §3.6, end to end** | the second smell resolved the whole way, 2026-12-16 (MRF #22, LEMMA #28): `ConfiguredCredential` facts on the operation node - never the value - the aspect, the detector and the editor warning deciding through one `CredentialVerdict`, a quickfix that asks which store to move and where the values should rest, the skill `resolve-hardcoded-secrets` with seven recipes, and a fifth verification gate that greps the patch for the baseline's literals. Measured on Lakeside Mutual: 12 credentials on 5 nodes over 3 causes, and a generated run of all three causes, 12 → 7 → 2 → 0, every patch REPAIR COMPLETE. `hardcoded-secrets.md`, `hardcoded-secrets-protocol.md` |
 | Deployment coverage of the detection | `detect-smells.sh --deployment` compares the operation model against the service models and reports every node deploying no reconstructed microservice as a *potential unmodelled client*. On Lakeside Mutual: the monitoring server and the NGINX demonstration - the two real clients of the Customer Core's connector that the models do not carry |
 
 ## A. Security smell: the rest of the facts
@@ -77,6 +78,34 @@ reachable only through a fixture, and A2's positive cases will be too.
 A7 is the one that forces an architectural decision rather than an addition:
 the flat `Data.values` is the reason a fact can carry only one piece of
 evidence today.
+
+## A'. The other nine smells, planned
+
+`smells/` holds one plan per smell of Ponce et al. (2022): the facts MRF would
+have to reconstruct, the aspects a LEMMA technology model would have to declare,
+the detection rule's three outcomes, and what the available systems can test.
+Ordered by cost rather than by section number.
+
+| § | Smell | Needs that does not exist yet | Size |
+|---|---|---|---|
+| ~~3.6~~ | ~~Hardcoded secrets~~ | **done, 2026-12-16.** See the table above and `smells/3-6-hardcoded-secrets.md` | — |
+| 3.1 | Insufficient access control | a security-configuration reader; its fact also feeds 3.10 and half of 3.8 | medium |
+| 3.2 | Publicly accessible microservices | three compose keys, and **deployment aspects**, which no technology model declares yet | medium |
+| 3.10 | Centralized authorization | one field on 3.1's fact. Blocked on 3.1 | medium |
+| 3.8 | Unauthenticated traffic | an application-level credential check, both ends. Shares 3.7's cause ids | medium |
+| 3.9 | Multiple user authentication | a user-store reader. Shares 3.1's reader | medium |
+| 3.5 | Non-encrypted data exposure | **decision**: where a sensitivity marking comes from. Guessing from field names is excluded | large |
+| 3.4 | Own crypto code | an import and dependency reader, and a shape matcher that is not name-based | large |
+| 3.3 | Unnecessary privileges | **A4**, and the corpus declares none of the eight keys it would read | large |
+
+**3.6 is done, and 3.1 is now the next step**: its reader feeds 3.10 and half
+of 3.8, and one aspect for it already exists. **3.3 is the only one that cannot
+be tested either way** against anything available here.
+
+Two cross-cutting items the plans keep arriving at: **A7**, because several
+facts want more than one piece of evidence, and the open question of whether the
+operation DSL accepts aspects on containers, which 3.2 has to answer before 3.3
+can be built.
 
 ## B. Node plugin, steps 3 and 4
 

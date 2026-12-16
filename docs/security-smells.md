@@ -13,6 +13,11 @@ Section 3 of the paper defines ten smells; this file records them, the
 refactorings the paper suggests, and what each would need from the
 reconstruction.
 
+**This file is reference, not a plan.** One plan per smell is in
+[`smells/`](smells/) - what MRF would have to read, what a LEMMA model would
+have to declare, and what the available systems can and cannot test. That
+folder's `README.md` orders them by cost.
+
 **This file is reference, not a plan.** What the toolchain reconstructs today is
 in `backlog.md` section A, and the fact set there came from Philip's own task
 document rather than from this paper — which is why some of its names, such as
