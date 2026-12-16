@@ -168,7 +168,7 @@ and read `reconstructed_service[*].data`.
 
 ## 4. The LEMMA half, measured
 
-On the models generated from the run above (LEMMA `feat/access-control`,
+On the models generated from the run above (LEMMA `dev` since #30,
 all six plugins, the operation model beside the service models):
 
 ```text

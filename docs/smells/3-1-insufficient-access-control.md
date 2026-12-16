@@ -4,9 +4,10 @@
 input to §3.10 *Centralized authorization*, and half the input to §3.8
 *Unauthenticated traffic*. One reader, three smells.
 
-**Status 2026-12-16: built in both repositories.** The MRF half (§4) is
+**Status 2026-12-16: done.** Detection, quickfix and verified repair are on
+`dev` in both repositories (MRF #24, LEMMA #30). The MRF half (§4) is
 measured and documented in `../access-control.md`; the LEMMA half (§5, §6)
-and the resolution path (§9) are on LEMMA's `feat/access-control`:
+and the resolution path (§9) are:
 `AccessRule` and `SecurityFilterChain` aspects in `spring.technology`,
 `InsufficientAccessControlDetector` and the editor's
 `InsufficientAccessControlValidator` deciding through one `AccessVerdict`,
