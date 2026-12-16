@@ -32,6 +32,19 @@ from mrf.utilities.node import (
     SSL_OPTION,
     TLS_URL_SCHEMES,
 )
+from mrf.utilities.source_text import call_arguments
+
+__all__ = [
+    "TransportEvidence",
+    "call_arguments",
+    "grpc_client_auth",
+    "grpc_server_transport",
+    "messaging_transport",
+    "messaging_window",
+]
+"""``call_arguments`` is re-exported: the splitter moved to
+:mod:`mrf.utilities.source_text` when the Spring Security reader needed it
+too, and this module keeps the name."""
 
 logger = logging.getLogger(__name__)
 
@@ -145,34 +158,3 @@ def grpc_client_auth(content: str) -> str | None:
     if len(arguments) > 2 and arguments[2].strip() == GRPC_CLIENT_AUTH_ARGUMENT:
         return CLIENT_AUTH_REQUIRED
     return None
-
-
-def call_arguments(content: str, start: int) -> list[str]:
-    """Split the arguments of a call whose opening bracket was consumed.
-
-    Args:
-        content (str): Content of the source
-        start (int): Index just behind the opening bracket of the call
-
-    Returns:
-        [str]: The arguments at the call's own bracket level
-    """
-    arguments: list[str] = []
-    current: list[str] = []
-    # The brackets of an argument - an array of key-certificate pairs, an
-    # object - are counted, so that a comma inside one does not end it.
-    depth = 0
-    for character in content[start:]:
-        if character in "([{":
-            depth += 1
-        elif character in ")]}":
-            if depth == 0:
-                break
-            depth -= 1
-        if character == "," and depth == 0:
-            arguments.append("".join(current))
-            current = []
-            continue
-        current.append(character)
-    arguments.append("".join(current))
-    return arguments

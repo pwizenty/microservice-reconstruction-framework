@@ -89,7 +89,7 @@ Ordered by cost rather than by section number.
 | § | Smell | Needs that does not exist yet | Size |
 |---|---|---|---|
 | ~~3.6~~ | ~~Hardcoded secrets~~ | **done, 2026-12-16.** See the table above and `smells/3-6-hardcoded-secrets.md` | — |
-| 3.1 | Insufficient access control | a security-configuration reader; its fact also feeds 3.10 and half of 3.8 | medium |
+| ~~3.1~~ | ~~Insufficient access control~~ | **built, 2026-12-16** (`access-control.md`, `smells/3-1-insufficient-access-control.md`): facts, aspects, detector, editor warning, quickfix, skill and gates. 18 open operations on Lakeside Mutual, taken to 0 by two generated proposals, both REPAIR COMPLETE (`validation/2026-12-16-access-control/`) | — |
 | 3.2 | Publicly accessible microservices | three compose keys, and **deployment aspects**, which no technology model declares yet | medium |
 | 3.10 | Centralized authorization | one field on 3.1's fact. Blocked on 3.1 | medium |
 | 3.8 | Unauthenticated traffic | an application-level credential check, both ends. Shares 3.7's cause ids | medium |
@@ -98,8 +98,8 @@ Ordered by cost rather than by section number.
 | 3.4 | Own crypto code | an import and dependency reader, and a shape matcher that is not name-based | large |
 | 3.3 | Unnecessary privileges | **A4**, and the corpus declares none of the eight keys it would read | large |
 
-**3.6 is done, and 3.1 is now the next step**: its reader feeds 3.10 and half
-of 3.8, and one aspect for it already exists. **3.3 is the only one that cannot
+**3.6 and 3.1 are done**, each measured end to end on Lakeside Mutual. Its reader feeds 3.10 and half of 3.8, so **3.10 is now
+unblocked** and 3.2 and 3.8 are the next steps. **3.3 is the only one that cannot
 be tested either way** against anything available here.
 
 Two cross-cutting items the plans keep arriving at: **A7**, because several

@@ -150,7 +150,8 @@
                 {
                   "name": "PreAuthorize",
                   "values": {
-                    "value": "isAuthenticated()"
+                    "value": "isAuthenticated()",
+                    "mechanism": "preAuthorize"
                   }
                 },
                 {

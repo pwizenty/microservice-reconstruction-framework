@@ -23,7 +23,11 @@ Before claiming a task is done: ruff, mypy and pytest must pass. Show the output
   (`service.py`: Microservice/Interface/Operation; `domain_data.py`: Context/DataStructure/…)
 - `mrf/modules/reconstruction_handler.py` – orchestrates phases: domain data → services → operation
 - `mrf/plugins/` – technology plugins implementing `Plugin` ABC (`reconstruction_plugin.py`)
-  - `data/java/` – domain data from JPA entities; `service/spring/` – services/REST interfaces
+  - `data/java/` – domain data from JPA entities; `service/spring/` – services/REST interfaces.
+    Also reads what a service's Spring Security configuration states (`security.py`, by
+    name, no dataflow): the filter chain and its path rules as `SecurityFilterChain` and
+    `AccessRule` facts on the microservice, and the three method-security annotations
+    under the one `PreAuthorize` aspect with a `mechanism` (smell §3.1)
   - `operation/docker/` – operation nodes from Compose/Dockerfiles (ADR-0008); needs the system root as `-t`.
     Also attaches the credential-shaped configuration of what a container deploys
     (`ConfiguredCredential`, smell §3.6): the facts live on the node, not the microservice
