@@ -1,9 +1,13 @@
 """Spring plugin reconstructing microservices and their REST interfaces.
 
 Analyses Java source code artifacts for annotations of the Spring framework,
-e.g., @SpringBootApplication or @RestController.
+e.g., @SpringBootApplication or @RestController. Also reads what a service's
+Spring Security configuration states about who may invoke what - the filter
+chain's path rules as meta-data on the microservice, and the method-security
+annotations on its operations - see :mod:`mrf.plugins.service.spring.security`.
 """
 
+import logging
 from copy import deepcopy
 from dataclasses import dataclass
 
@@ -34,6 +38,12 @@ from mrf.modules.service import (
 from mrf.plugins.common.common_plugin import Data, JavaClassArtifact
 from mrf.plugins.common.spring_mapping import find_mapping
 from mrf.plugins.reconstruction_plugin import Plugin
+from mrf.plugins.service.spring.security import (
+    is_security_configuration,
+    method_security_data,
+    read_security_configuration,
+    security_data,
+)
 from mrf.utilities.command_line import SourceFile
 from mrf.utilities.java_utils import (
     COLLECTION_TYPES,
@@ -65,6 +75,8 @@ from mrf.utilities.sping import (
     SPRING_BOOT_APPLICATION,
 )
 
+logger = logging.getLogger(__name__)
+
 
 @dataclass
 class SpringReconstructionResult:
@@ -86,6 +98,9 @@ class SpringPlugin(Plugin):
         self.java_classes: list[JavaClassArtifact] = []
         self.microservices: list[Microservice] = []
         self.complex_types: list[ComplexType] = []
+        # The text of every Java source, by path: the security configuration
+        # is read by name from the text, not from the parse tree.
+        self.sources: dict[str, str] = {}
         self.name: str
 
     def file_types(self):
@@ -109,6 +124,9 @@ class SpringPlugin(Plugin):
             complex types used by their operations
         """
         self.java_classes.extend(load_classes(source_files, self.file_types()))
+        self.sources.update(
+            {s.path: s.file for s in source_files if s.suffix in self.file_types()}
+        )
         # Reconstruct microservices
         for clazz in self.java_classes:
             microservice = self.__reconstruct_microservice(clazz)
@@ -118,6 +136,11 @@ class SpringPlugin(Plugin):
         # Reconstruct interfaces
         for clazz in self.java_classes:
             self.__reconstruct_interface(clazz)
+
+        # Reconstruct what the security configuration states, on the
+        # microservice it belongs to
+        for clazz in self.java_classes:
+            self.__reconstruct_security(clazz)
 
         return SpringReconstructionResult(self.microservices, self.complex_types)
 
@@ -182,6 +205,42 @@ class SpringPlugin(Plugin):
             )
             service.interfaces.append(interface)
 
+    def __reconstruct_security(self, java_class: JavaClassArtifact) -> None:
+        """Attach the facts of a security configuration class to its service.
+
+        The class belongs to the microservice whose package it shares, as a
+        controller does. A configuration no reconstructed microservice claims
+        is reported and dropped rather than attached to a guess.
+
+        Args:
+            java_class (JavaClassArtifact): A parsed class, of any kind
+        """
+        clazz = get_class_from_tree(java_class.tree)
+        if not is_security_configuration(clazz):
+            return
+        qualified_name = get_qualified_class_name(java_class.tree)
+        service = next(
+            (
+                microservice
+                for microservice in self.microservices
+                if match_microservice_interface(
+                    microservice.qualified_name, qualified_name
+                )
+            ),
+            None,
+        )
+        if service is None:
+            logger.warning(
+                "%s configures Spring Security but belongs to no reconstructed "
+                "microservice; its access rules are not reported.",
+                java_class.path,
+            )
+            return
+        configuration = read_security_configuration(
+            clazz, self.sources.get(java_class.path, ""), java_class.path
+        )
+        service.data.extend(security_data(configuration))
+
     def __reconstruct_operation(
         self, method: MethodDeclaration, unit: CompilationUnit
     ) -> Operation:
@@ -234,9 +293,9 @@ class SpringPlugin(Plugin):
             # so its elements - the path - do not belong to it.
             return Data(name)
         if name in OPERATION_ANNOTATIONS:
-            data = Data(name)
-            data.values = get_annotation_values(annotation)
-            return data
+            # Method security: one aspect for the three annotations, with the
+            # annotation named as the mechanism.
+            return method_security_data(annotation)
         return None
 
     def __reconstruct_endpoint(

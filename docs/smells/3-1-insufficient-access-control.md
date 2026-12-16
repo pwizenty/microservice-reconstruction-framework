@@ -4,6 +4,25 @@
 input to §3.10 *Centralized authorization*, and half the input to §3.8
 *Unauthenticated traffic*. One reader, three smells.
 
+**Status 2026-12-16: the MRF half (§4) is built**, measured and documented in
+`../access-control.md`; the LEMMA half (§5, §6) and the resolution (§9) are
+next. Four things differ from §4 as written:
+
+- A second fact, `SecurityFilterChain`, one per configuration class, with
+  `authorization = configured | none | unresolved`, `csrfDisabled` and
+  `methodSecurity`. Needed because two of Lakeside Mutual's four chains
+  declare no rule at all, which is a fact and not an absence.
+- A rule carries `method` where the matcher is limited to one
+  (`requestMatchers(HttpMethod.OPTIONS, "/**")`), so `/**` open for
+  preflight requests does not read as `/**` open.
+- `anyRequest()` is reported under the pattern `anyRequest`, not as `/**`.
+- `declaredOpen` is decided by the one thing a name-based reader can see:
+  the pattern came from a named constant, whatever the constant is called.
+
+Measured: 4 chains, 25 rules, 22 of them whitelist entries, 0 unresolved,
+2 chains with no authorization, 8 of 37 operations with a method-security
+annotation.
+
 ## 1. The smell
 
 Ponce et al. §3.1: a microservice does not restrict who may invoke which of its

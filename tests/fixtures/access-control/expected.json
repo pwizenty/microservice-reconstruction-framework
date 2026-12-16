@@ -1,0 +1,408 @@
+{
+  "microservices": [
+    {
+      "data": [
+        {
+          "name": "public",
+          "values": {}
+        },
+        {
+          "name": "functional",
+          "values": {}
+        },
+        {
+          "name": "SecurityFilterChain",
+          "values": {
+            "authorization": "configured",
+            "csrfDisabled": "true",
+            "methodSecurity": "true",
+            "valueSource": "src/com/example/guarded/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "/**",
+            "access": "permitAll",
+            "method": "OPTIONS",
+            "valueSource": "src/com/example/guarded/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "/swagger-ui/**",
+            "access": "permitAll",
+            "declaredOpen": "true",
+            "valueSource": "src/com/example/guarded/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "/v3/api-docs/**",
+            "access": "permitAll",
+            "declaredOpen": "true",
+            "valueSource": "src/com/example/guarded/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "/actuator/**",
+            "access": "permitAll",
+            "declaredOpen": "true",
+            "valueSource": "src/com/example/guarded/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "/actuator",
+            "access": "permitAll",
+            "declaredOpen": "true",
+            "valueSource": "src/com/example/guarded/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "/admin/**",
+            "access": "hasRole",
+            "role": "ADMIN",
+            "valueSource": "src/com/example/guarded/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "/reports/**",
+            "access": "hasAuthority",
+            "role": "REPORT_READ,EXPORT_READ",
+            "valueSource": "src/com/example/guarded/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "/exports/**",
+            "access": "hasAuthority",
+            "role": "REPORT_READ,EXPORT_READ",
+            "valueSource": "src/com/example/guarded/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "anyRequest",
+            "access": "authenticated",
+            "valueSource": "src/com/example/guarded/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        }
+      ],
+      "interfaces": [
+        {
+          "data": [
+            {
+              "name": "Endpoint",
+              "values": {
+                "address": "/admin"
+              }
+            }
+          ],
+          "name": "Admin",
+          "operations": [
+            {
+              "data": [
+                {
+                  "name": "PreAuthorize",
+                  "values": {
+                    "value": "hasRole('ADMIN')",
+                    "mechanism": "preAuthorize"
+                  }
+                },
+                {
+                  "name": "GetMapping",
+                  "values": {}
+                },
+                {
+                  "name": "Endpoint",
+                  "values": {
+                    "address": "/report"
+                  }
+                }
+              ],
+              "name": "report",
+              "parameters": [
+                {
+                  "communication_type": "Synchronous",
+                  "data": [],
+                  "exchange_pattern": "Out",
+                  "name": "String",
+                  "type": {
+                    "name": "String"
+                  }
+                }
+              ]
+            },
+            {
+              "data": [
+                {
+                  "name": "PreAuthorize",
+                  "values": {
+                    "value": "ROLE_ADMIN,ROLE_OPS",
+                    "mechanism": "secured"
+                  }
+                },
+                {
+                  "name": "PostMapping",
+                  "values": {}
+                },
+                {
+                  "name": "Endpoint",
+                  "values": {
+                    "address": "/reset"
+                  }
+                }
+              ],
+              "name": "reset",
+              "parameters": []
+            },
+            {
+              "data": [
+                {
+                  "name": "PreAuthorize",
+                  "values": {
+                    "value": "ADMIN",
+                    "mechanism": "rolesAllowed"
+                  }
+                },
+                {
+                  "name": "DeleteMapping",
+                  "values": {}
+                },
+                {
+                  "name": "Endpoint",
+                  "values": {
+                    "address": "/{id}"
+                  }
+                }
+              ],
+              "name": "remove",
+              "parameters": [
+                {
+                  "communication_type": "Synchronous",
+                  "data": [
+                    {
+                      "name": "PathVariable",
+                      "values": {}
+                    }
+                  ],
+                  "exchange_pattern": "In",
+                  "name": "id",
+                  "type": {
+                    "name": "String"
+                  }
+                }
+              ]
+            },
+            {
+              "data": [
+                {
+                  "name": "GetMapping",
+                  "values": {}
+                },
+                {
+                  "name": "Endpoint",
+                  "values": {
+                    "address": "/health"
+                  }
+                }
+              ],
+              "name": "health",
+              "parameters": [
+                {
+                  "communication_type": "Synchronous",
+                  "data": [],
+                  "exchange_pattern": "Out",
+                  "name": "String",
+                  "type": {
+                    "name": "String"
+                  }
+                }
+              ]
+            }
+          ],
+          "qualified_name": "com.example.guarded.Guarded.Admin"
+        }
+      ],
+      "name": "Guarded",
+      "origin_file": "src/com/example/guarded/GuardedApplication.java",
+      "qualified_name": "com.example.guarded.Guarded"
+    },
+    {
+      "data": [
+        {
+          "name": "public",
+          "values": {}
+        },
+        {
+          "name": "functional",
+          "values": {}
+        },
+        {
+          "name": "SecurityFilterChain",
+          "values": {
+            "authorization": "configured",
+            "csrfDisabled": "false",
+            "methodSecurity": "false",
+            "valueSource": "src/com/example/helper/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "publicPaths()",
+            "access": "unresolved",
+            "valueSource": "src/com/example/helper/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "anyRequest",
+            "access": "unresolved",
+            "valueSource": "src/com/example/helper/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        }
+      ],
+      "interfaces": [],
+      "name": "Helper",
+      "origin_file": "src/com/example/helper/HelperApplication.java",
+      "qualified_name": "com.example.helper.Helper"
+    },
+    {
+      "data": [
+        {
+          "name": "public",
+          "values": {}
+        },
+        {
+          "name": "functional",
+          "values": {}
+        },
+        {
+          "name": "SecurityFilterChain",
+          "values": {
+            "authorization": "configured",
+            "csrfDisabled": "true",
+            "methodSecurity": "true",
+            "valueSource": "src/com/example/legacy/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "/health",
+            "access": "permitAll",
+            "declaredOpen": "true",
+            "valueSource": "src/com/example/legacy/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "/public/**",
+            "access": "permitAll",
+            "valueSource": "src/com/example/legacy/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "/orders",
+            "access": "hasAuthority",
+            "role": "ORDER_WRITE",
+            "method": "POST",
+            "valueSource": "src/com/example/legacy/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "anyRequest",
+            "access": "authenticated",
+            "valueSource": "src/com/example/legacy/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        }
+      ],
+      "interfaces": [],
+      "name": "Legacy",
+      "origin_file": "src/com/example/legacy/LegacyApplication.java",
+      "qualified_name": "com.example.legacy.Legacy"
+    },
+    {
+      "data": [
+        {
+          "name": "public",
+          "values": {}
+        },
+        {
+          "name": "functional",
+          "values": {}
+        },
+        {
+          "name": "SecurityFilterChain",
+          "values": {
+            "authorization": "none",
+            "csrfDisabled": "true",
+            "methodSecurity": "true",
+            "valueSource": "src/com/example/open/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        }
+      ],
+      "interfaces": [],
+      "name": "Open",
+      "origin_file": "src/com/example/open/OpenApplication.java",
+      "qualified_name": "com.example.open.Open"
+    }
+  ],
+  "contexts": [
+    {
+      "collections": [],
+      "data": [],
+      "data_structures": [],
+      "enums": [],
+      "name": "Guarded",
+      "origin_file": "src/com/example/guarded/GuardedApplication.java",
+      "qualified_name": "com.example.guarded.Guarded"
+    },
+    {
+      "collections": [],
+      "data": [],
+      "data_structures": [],
+      "enums": [],
+      "name": "Helper",
+      "origin_file": "src/com/example/helper/HelperApplication.java",
+      "qualified_name": "com.example.helper.Helper"
+    },
+    {
+      "collections": [],
+      "data": [],
+      "data_structures": [],
+      "enums": [],
+      "name": "Legacy",
+      "origin_file": "src/com/example/legacy/LegacyApplication.java",
+      "qualified_name": "com.example.legacy.Legacy"
+    },
+    {
+      "collections": [],
+      "data": [],
+      "data_structures": [],
+      "enums": [],
+      "name": "Open",
+      "origin_file": "src/com/example/open/OpenApplication.java",
+      "qualified_name": "com.example.open.Open"
+    }
+  ]
+}

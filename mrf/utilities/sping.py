@@ -44,11 +44,14 @@ Spring accepts both, and ``value`` is also the element of the shorthand
 ``@RequestMapping("/customers")``.
 """
 
-OPERATION_ANNOTATIONS = ["PreAuthorize"]
+OPERATION_ANNOTATIONS = ["PreAuthorize", "Secured", "RolesAllowed"]
 """Further annotations of a REST operation that are declared as service aspects.
 
 Separate from :data:`REST_OPERATIONS` because these carry element values that
 the aspect declares as properties, where a mapping annotation carries a path.
+All three are method security and are reported under the one aspect
+``PreAuthorize`` with a ``mechanism`` naming the annotation, see
+:data:`mrf.utilities.security.METHOD_SECURITY_MECHANISMS`.
 """
 
 PARAMETER_ANNOTATIONS = [
