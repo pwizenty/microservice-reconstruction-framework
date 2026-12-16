@@ -4,16 +4,28 @@
 holds.** The reader that would supply the facts is already written; what is
 missing is a classifier, two aspects and a rule.
 
-**Status 2026-12-11**: §3 to §7 are built, measured and kept on
-`backup/hardcoded-secrets-2026-12-07` in both repositories (MRF `18d1305`,
-LEMMA `f2f3aa96`), not yet on `dev`: `mrf/utilities/secrets.py`,
-`credentials.py` in the communication plugin, the `ConfiguredCredential` aspect,
-`HardcodedSecretsDetector`, fixture `s2s-credentials`, and
-`docs/hardcoded-secrets.md` with the measurement — **10 credentials in 4
-services over 3 causes** on Lakeside Mutual, one more than §7 below counted
-and one service fewer, because `customer-self-service-backend` carries
-`apikey.value` too and `token.header` was correctly not reported. §9 is the
-step that remains.
+**Status 2026-12-16: done.** Detection, quickfix and verified repair are on
+`dev` in both repositories - MRF #22 (`505409b`), LEMMA #28 (`0ab5f7f4`). Three
+things differ from the plan below, and the plan is left as written so the
+difference stays visible:
+
+- The fact sits on the **operation node** that ships the configuration, not on
+  the microservice (§5): the configuration file is what a container ships, and
+  the secret store is a deployment concern. So the count is per node - **12
+  credentials on 5 nodes over 3 causes**, because the compose file builds
+  `customer-core` twice - and a service with no container carries no fact.
+- The user chooses the mechanism (`environment`, `sops`, `configtree`,
+  `vault`) in the quickfix dialog, and the skill has seven recipes rather than
+  four; `verify-refactoring.sh` has a fifth gate that greps the patch for every
+  literal the baseline reported.
+- After the broker patch RiskManagement's `MessageQueue` reads
+  `credentialsConfigured = "false"`, not `"true"` as §9's done-condition
+  assumed: the value left `config.json`, and the reader sees no credential
+  there at all.
+
+Measured: a generated run of all three causes, 12 → 7 → 2 → 0 credentials in
+the repository, every patch REPAIR COMPLETE on five gates
+(`../hardcoded-secrets-protocol.md` §10). The §3.7 count stayed at 11.
 
 ## 1. The smell
 

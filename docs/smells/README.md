@@ -17,7 +17,7 @@ between.
 | § | Smell | Plan | Reconstructable today | Cost |
 |---|---|---|---|---|
 | 3.7 | Non-secured service-to-service communications | [3-7](3-7-non-secured-communications.md) | **yes, in production** | the remainder is A2–A8 |
-| 3.6 | Hardcoded secrets | [3-6](3-6-hardcoded-secrets.md) | **built, on `backup/hardcoded-secrets-2026-12-07`**; the resolution remains | small |
+| 3.6 | Hardcoded secrets | [3-6](3-6-hardcoded-secrets.md) | **done, 2026-12-16** - detection, quickfix and verified repair on `dev` (MRF #22, LEMMA #28); 12 → 0 on Lakeside Mutual | — |
 | 3.1 | Insufficient access control | [3-1](3-1-insufficient-access-control.md) | partly — one aspect exists | medium |
 | 3.2 | Publicly accessible microservices | [3-2](3-2-publicly-accessible-microservices.md) | partly — ports and nodes exist | medium |
 | 3.10 | Centralized authorization | [3-10](3-10-centralized-authorization.md) | partly, on 3.1's facts | medium |
@@ -107,10 +107,10 @@ has no Kubernetes manifests, no message broker and no gRPC.
 
 ## Suggested order, and why
 
-1. **3.6** first. Its facts, aspect and detector are built and measured on
-   `backup/hardcoded-secrets-2026-12-07`; what remains is landing them on `dev`
-   and the resolution skill, whose every gate the sample can run. Smallest step
-   with a real result, and the first second smell resolved end to end.
+1. ~~**3.6** first.~~ **Done, 2026-12-16.** Facts, aspect, detector, editor
+   warning, quickfix and skill are on `dev`, and the sample ran every gate:
+   three generated proposals, 12 → 0, each REPAIR COMPLETE. The second smell
+   resolved end to end.
 2. **3.1** next, because its fact is also the input to **3.10**, and one aspect
    for it already exists (`PreAuthorize` for operations). Two smells for a little
    over one smell's work.
