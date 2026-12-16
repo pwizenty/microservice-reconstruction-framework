@@ -12,7 +12,18 @@ the file writes none rather than `0.0.0.0`; and `role` gains `configuration`,
 `broker` and `frontend`. §5's open question is answered: `deployment_base.technology`
 already declares `operation aspects` for containers and infrastructure
 (`ConfiguredCredential`, §3.6), so the facts need a declaration and no new
-mechanism. The LEMMA half (§5, §6) and the resolution (§9) follow.
+mechanism. **The LEMMA half (§5, §6) and the resolution path (§9) are
+built** on LEMMA's `feat/public-exposure`: the three aspects in
+`deployment_base.technology`, `PubliclyAccessibleDetector` and the editor's
+`PubliclyAccessibleValidator` deciding through one `ExposureVerdict`, the
+quickfix with its *which nodes stay reachable from the host* dialog, the
+skill `resolve-publicly-accessible-microservices`, and in
+`verify-refactoring.sh` two checks (`onhost`, `nodes`) and two probes from
+the host. One request carries the whole deployment, because the
+refactoring is one change. Measured on Lakeside Mutual: **6 nodes reachable
+from outside** - the five backends and the admin server - 1 reachable by
+design, 1 internal, 0 not decidable (`../exposure.md` §4). A generated
+proposal has not been run yet.
 
 ## 1. The smell
 

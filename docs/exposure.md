@@ -152,7 +152,36 @@ db.operation.find({"data.name": "PublishedPort"}, {name: 1, "data.values": 1})
 Or without a database, as `tests/test_exposure.py` does for the fixture:
 `reconstruct_pipeline(fixture)["operation"]` and read each node's `data`.
 
-## 4. Where its view ends
+## 4. The LEMMA half, measured
+
+On the models generated from the run above (LEMMA `feat/public-exposure`,
+all six plugins, the operation model beside the service models):
+
+```text
+Nodes reachable from outside               6   CustomerCore 8110, CustomerManagement 8100,
+                                               PolicyManagement 8090 + 61613 + 61616, CustomerSelfService 8080,
+                                               RiskManagement 50051, SpringBootAdmin 9000 (monitoring)
+Nodes reachable from outside by role       1   Proxy, reverseProxy, 80 - the demonstration's NGINX
+Nodes reachable from the host alone        0
+Nodes publishing nothing                   1   AppContainer, expose: 8110
+Nodes whose exposure could not be judged   0
+Nodes with no exposure fact                0
+Deployment nodes judged                    8   of 11: the three frontends are not in the model
+§3.7 findings 11, §3.6 credentials 12, §3.1 operations 18, unchanged
+```
+
+Six causes, `exposure:<Node>`, one per node, and one proposal for all of
+them: the refactoring is one change for the deployment. The report says
+the deployment *has an entry point*, and that is the limit §2 named: the
+one reverse proxy belongs to the demonstration's Compose file, not to the
+system's, and the models cannot tell the two files apart. The skill checks
+what the proxy fronts before routing through it.
+
+The resolution path - quickfix, skill, two gate checks and two probes - is
+built and tested on the fixture; a generated proposal on Lakeside Mutual
+has not been run yet.
+
+## 5. Where its view ends
 
 - **Compose only.** Kubernetes (`ingress`, `Service`, `NetworkPolicy`) says
   the same thing in another file; A4.
@@ -163,7 +192,7 @@ Or without a database, as `tests/test_exposure.py` does for the fixture:
   a reverse proxy. The image name is the second witness, and there is no third.
 - **One evidence per fact.** A7.
 
-## 5. What it cost
+## 6. What it cost
 
 | | |
 |---|---|

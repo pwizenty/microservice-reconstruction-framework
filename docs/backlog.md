@@ -91,7 +91,7 @@ Ordered by cost rather than by section number.
 |---|---|---|---|
 | ~~3.6~~ | ~~Hardcoded secrets~~ | **done, 2026-12-16.** See the table above and `smells/3-6-hardcoded-secrets.md` | — |
 | ~~3.1~~ | ~~Insufficient access control~~ | **done, 2026-12-16** (MRF #24, LEMMA #30; `access-control.md`, `smells/3-1-insufficient-access-control.md`): facts, aspects, detector, editor warning, quickfix, skill and gates. 18 open operations on Lakeside Mutual, taken to 0 by two generated proposals, both REPAIR COMPLETE (`validation/2026-12-16-access-control/`) | — |
-| 3.2 | Publicly accessible microservices | **MRF half built, 2026-12-16** (`exposure.md`): `NodeExposure`, `NodeRole`, `PublishedPort` on every node; 10 of 11 Lakeside Mutual nodes published to every interface. Open: the aspects in `deployment_base.technology`, the detector over the operation model, the quickfix and the gates | medium |
+| ~~3.2~~ | ~~Publicly accessible microservices~~ | **built, 2026-12-16** (`exposure.md`, `smells/3-2-publicly-accessible-microservices.md`): facts, aspects, detector, editor warning, quickfix, skill, two gate checks and two probes. 6 nodes reachable from outside on Lakeside Mutual, 1 reverse proxy by design, 1 internal. Open: a generated proposal measured end to end | — |
 | 3.10 | Centralized authorization | one field on 3.1's fact - whether a service enforces locally or by calling another service - and a counting rule over the system. Unblocked since 3.1 landed; the positive case is fixture-only, Lakeside Mutual authorizes locally everywhere | medium |
 | 3.8 | Unauthenticated traffic | an application-level credential check, both ends. Shares 3.7's cause ids | medium |
 | 3.9 | Multiple user authentication | a user-store reader. Shares 3.1's reader | medium |
