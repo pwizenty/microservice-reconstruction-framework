@@ -4,6 +4,16 @@ The one smell where **the operation model is the primary input** rather than the
 service models. Everything else in this folder is read from a service's own
 sources; this is read from how the system is deployed.
 
+**Status 2026-12-16: the MRF half (§4) is built**, measured and documented
+in `../exposure.md`. Three things differ from the plan as written: a
+`NodeExposure` summary per node joins `PublishedPort`, so a node with no
+mapping says *internal* rather than nothing; `bindAddress` is absent where
+the file writes none rather than `0.0.0.0`; and `role` gains `configuration`,
+`broker` and `frontend`. §5's open question is answered: `deployment_base.technology`
+already declares `operation aspects` for containers and infrastructure
+(`ConfiguredCredential`, §3.6), so the facts need a declaration and no new
+mechanism. The LEMMA half (§5, §6) and the resolution (§9) follow.
+
 ## 1. The smell
 
 Ponce et al. §3.2: a microservice that should only be reachable from inside the

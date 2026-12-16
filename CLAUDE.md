@@ -30,7 +30,9 @@ Before claiming a task is done: ruff, mypy and pytest must pass. Show the output
     under the one `PreAuthorize` aspect with a `mechanism` (smell §3.1)
   - `operation/docker/` – operation nodes from Compose/Dockerfiles (ADR-0008); needs the system root as `-t`.
     Also attaches the credential-shaped configuration of what a container deploys
-    (`ConfiguredCredential`, smell §3.6): the facts live on the node, not the microservice
+    (`ConfiguredCredential`, smell §3.6): the facts live on the node, not the microservice.
+    Also what the Compose file publishes (`exposure.py`, by key): `NodeExposure`, `NodeRole`
+    and one `PublishedPort` per mapping on the node (smell §3.2)
   - `service/communication/` – the interaction surface of a service as meta-data on
     the microservice (ADR-0009): outgoing calls and their transport, the queues it
     produces to or consumes from, and the ports it answers on. One detector per

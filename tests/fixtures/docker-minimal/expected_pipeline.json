@@ -36,6 +36,29 @@
           "values": {
             "Name": "eureka"
           }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "published",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "registry",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "PublishedPort",
+          "values": {
+            "containerPort": "8761",
+            "exposure": "published",
+            "publishedPort": "8761",
+            "valueSource": "src/docker-compose.yml"
+          }
         }
       ],
       "depends_on": [],
@@ -52,6 +75,20 @@
           "name": "ComposeService",
           "values": {
             "Name": "proxy"
+          }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "internal",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "reverseProxy",
+            "valueSource": "src/docker-compose.yml"
           }
         }
       ],
@@ -71,6 +108,29 @@
           "name": "ComposeService",
           "values": {
             "Name": "customer-core"
+          }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "published",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "unclassified",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "PublishedPort",
+          "values": {
+            "containerPort": "8110",
+            "exposure": "published",
+            "publishedPort": "8110",
+            "valueSource": "src/docker-compose.yml"
           }
         },
         {

@@ -1,0 +1,53 @@
+version: "3.8"
+services:
+  api-gateway:
+    image: nginx
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+
+  backend:
+    image: example/backend
+    ports:
+      - "8080:8080"
+    networks:
+      - internal
+
+  local-only:
+    image: example/local-only
+    ports:
+      - "127.0.0.1:8090:8090"
+
+  worker:
+    image: example/worker
+    expose:
+      - "8100"
+
+  plain:
+    image: example/plain
+
+  host-net:
+    image: example/host-net
+    network_mode: host
+
+  broker:
+    image: rabbitmq:3
+    ports:
+      - target: 5672
+        published: 5672
+        host_ip: 0.0.0.0
+        protocol: tcp
+
+  shop-frontend:
+    image: example/shop-frontend
+    ports:
+      - "3000:80"
+
+  odd:
+    image: example/odd
+    ports:
+      - "eighty"
+
+networks:
+  internal: {}
