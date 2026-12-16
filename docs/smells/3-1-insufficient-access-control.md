@@ -4,9 +4,19 @@
 input to §3.10 *Centralized authorization*, and half the input to §3.8
 *Unauthenticated traffic*. One reader, three smells.
 
-**Status 2026-12-16: the MRF half (§4) is built**, measured and documented in
-`../access-control.md`; the LEMMA half (§5, §6) and the resolution (§9) are
-next. Four things differ from §4 as written:
+**Status 2026-12-16: built in both repositories.** The MRF half (§4) is
+measured and documented in `../access-control.md`; the LEMMA half (§5, §6)
+and the resolution path (§9) are on LEMMA's `feat/access-control`:
+`AccessRule` and `SecurityFilterChain` aspects in `spring.technology`,
+`InsufficientAccessControlDetector` and the editor's
+`InsufficientAccessControlValidator` deciding through one `AccessVerdict`,
+the quickfix with its *which operations stay open* dialog, the skill
+`resolve-insufficient-access-control`, and two checks in
+`verify-refactoring.sh` (`whitelist`, `readable`). Measured on Lakeside
+Mutual: **18 operations anyone may invoke on 2 services** (the two chains
+that authorize nothing), 15 guarded, 4 open on purpose, 0 not decidable, 1
+service with no fact. No generated proposal has been run yet. Five things
+differ from the plan as written:
 
 - A second fact, `SecurityFilterChain`, one per configuration class, with
   `authorization = configured | none | unresolved`, `csrfDisabled` and
@@ -18,6 +28,11 @@ next. Four things differ from §4 as written:
 - `anyRequest()` is reported under the pattern `anyRequest`, not as `/**`.
 - `declaredOpen` is decided by the one thing a name-based reader can see:
   the pattern came from a named constant, whatever the constant is called.
+- An operation **no rule matches is not decidable**, where §6 called it a
+  finding. Spring Security 6 denies such a request and the chain before 5.7
+  permits it; the models carry no version, and a rule that guessed would
+  report a Spring 6 system as open. On the sample it does not arise - every
+  chain that has rules ends in `anyRequest()`.
 
 Measured: 4 chains, 25 rules, 22 of them whitelist entries, 0 unresolved,
 2 chains with no authorization, 8 of 37 operations with a method-security

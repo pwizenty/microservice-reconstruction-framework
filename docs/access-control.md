@@ -166,7 +166,27 @@ Or without a database, as `tests/test_access_rules.py` does for the fixture:
 `ReconstructionHandler(files, [PluginType.JAVA, PluginType.SPRING]).reconstruct_start()`
 and read `reconstructed_service[*].data`.
 
-## 4. Where its view ends
+## 4. The LEMMA half, measured
+
+On the models generated from the run above (LEMMA `feat/access-control`,
+all six plugins, the operation model beside the service models):
+
+```text
+Operations anyone may invoke       18   CustomerManagement 6, PolicyManagement 12 - the two chains with authorization = none
+Operations judged guarded          15   CustomerCore 7 behind anyRequest().authenticated(), CustomerSelfService 8 by @PreAuthorize
+Operations open on purpose          4   CustomerSelfService's whitelist: /customers, /cities, /insurance-quote-requests, /auth
+Operations not decidable            0
+Services with no access-control fact 1  RiskManagement, Node
+§3.7 findings 11 and §3.6 credentials 12, unchanged
+```
+
+Two causes, `access:CustomerManagement` and `access:PolicyManagement`. The
+declared exceptions include `GET /cities/{postalCode}`, measured live as
+`200` without a credential; the findings include `POST /policies`, measured
+live as reachable without one. The two measurements the plan named are the
+two the detection now explains.
+
+## 5. Where its view ends
 
 - **Spring only.** RiskManagement is Node and Express; whether its router
   guards anything is a reader this does not have. Counted apart in LEMMA.
@@ -178,7 +198,7 @@ and read `reconstructed_service[*].data`.
   authenticates its callers; `anyRequest().authenticated()` is what the chain
   says. The two agree here, and §3.8 is where the filter is read.
 
-## 5. What it cost
+## 6. What it cost
 
 | | |
 |---|---|
