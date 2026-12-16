@@ -18,9 +18,9 @@ between.
 |---|---|---|---|---|
 | 3.7 | Non-secured service-to-service communications | [3-7](3-7-non-secured-communications.md) | **yes, in production** | the remainder is A2–A8 |
 | 3.6 | Hardcoded secrets | [3-6](3-6-hardcoded-secrets.md) | **done, 2026-12-16** - detection, quickfix and verified repair on `dev` (MRF #22, LEMMA #28); 12 → 0 on Lakeside Mutual | — |
-| 3.1 | Insufficient access control | [3-1](3-1-insufficient-access-control.md) | partly — one aspect exists | medium |
+| 3.1 | Insufficient access control | [3-1](3-1-insufficient-access-control.md) | **done, 2026-12-16** - detection, quickfix and verified repair on `dev` (MRF #24, LEMMA #30); 18 → 0 on Lakeside Mutual | — |
 | 3.2 | Publicly accessible microservices | [3-2](3-2-publicly-accessible-microservices.md) | partly — ports and nodes exist | medium |
-| 3.10 | Centralized authorization | [3-10](3-10-centralized-authorization.md) | partly, on 3.1's facts | medium |
+| 3.10 | Centralized authorization | [3-10](3-10-centralized-authorization.md) | half — 3.1's facts exist; *how* a service enforces is missing | medium |
 | 3.8 | Unauthenticated traffic | [3-8](3-8-unauthenticated-traffic.md) | half — `clientAuth` exists | medium |
 | 3.9 | Multiple user authentication | [3-9](3-9-multiple-user-authentication.md) | no | medium |
 | 3.5 | Non-encrypted data exposure | [3-5](3-5-non-encrypted-data-exposure.md) | no | large |
@@ -111,14 +111,17 @@ has no Kubernetes manifests, no message broker and no gRPC.
    warning, quickfix and skill are on `dev`, and the sample ran every gate:
    three generated proposals, 12 → 0, each REPAIR COMPLETE. The second smell
    resolved end to end.
-2. **3.1** next, because its fact is also the input to **3.10**, and one aspect
-   for it already exists (`PreAuthorize` for operations). Two smells for a little
-   over one smell's work.
+2. ~~**3.1** next.~~ **Done, 2026-12-16** (MRF #24, LEMMA #30). The filter-chain
+   reader, two aspects, detector and editor warning through one `AccessVerdict`,
+   the quickfix that asks which operations stay open, the skill and two gates.
+   On the sample: 18 open operations on 2 services, two generated proposals,
+   18 → 6 → 0, both REPAIR COMPLETE (`../../validation/2026-12-16-access-control/`).
+   Its facts are the input to **3.10**, which is now unblocked.
 3. **3.2** after that: ports, operation nodes and the API gateway are
    reconstructed, and what is missing — which node is reachable from outside —
    is A5's resolved-deployment territory, which several later plans also need.
-4. **3.8** once 3.1 lands, since its two halves are `clientAuth` (done) and a
-   token or OIDC check at the edge (3.1's reader).
+4. **3.8** now that 3.1 has landed, since its two halves are `clientAuth` (done)
+   and a token or OIDC check at the edge (3.1's reader).
 5. **3.9**, **3.5**, **3.4**, **3.3** last. Each needs a reader MRF does not
    have at all, and the last two cannot be tested against anything available
    here.
