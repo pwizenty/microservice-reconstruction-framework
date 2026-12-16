@@ -1,0 +1,21 @@
+cause         access:CustomerManagement
+label         the access control of CustomerManagement
+findings      6
+smell         Insufficient access control
+keepOpen      none (chosen by the user)
+skill         lemma-smell-refactoring:resolve-insufficient-access-control (copied verbatim as skill.md)
+target        /Users/phil/Entwicklung/MSA-Examples/lakeside-review/e2e-access
+base          7c4b0a2a0bd356cb8d663816eff94fcc9b8e434b
+
+model         claude-fable-5-1
+cli           2.1.292 (Claude Code)
+session       661f789d-b43f-4946-acd0-7ac59c8282fa
+turns         89
+duration_s    513
+cost_usd      5.52275775
+outcome       patch produced
+
+Not verified here. A patch is not evidence that the smell is resolved -
+that needs the verification step: re-reconstruct, re-detect, and confirm
+the finding count fell, the build is green on a clean checkout, and the
+system still starts.

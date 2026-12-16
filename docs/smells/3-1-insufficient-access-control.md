@@ -15,7 +15,9 @@ the quickfix with its *which operations stay open* dialog, the skill
 `verify-refactoring.sh` (`whitelist`, `readable`). Measured on Lakeside
 Mutual: **18 operations anyone may invoke on 2 services** (the two chains
 that authorize nothing), 15 guarded, 4 open on purpose, 0 not decidable, 1
-service with no fact. No generated proposal has been run yet. Five things
+service with no fact. Two generated proposals, one per cause, took it to
+**0** with every gate passed; `../../validation/2026-12-16-access-control/`
+is the package. Five things
 differ from the plan as written:
 
 - A second fact, `SecurityFilterChain`, one per configuration class, with

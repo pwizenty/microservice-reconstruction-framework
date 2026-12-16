@@ -1,0 +1,576 @@
+diff --git a/REFACTORING-NOTES.md b/REFACTORING-NOTES.md
+new file mode 100644
+index 0000000..ed77b7e
+--- /dev/null
++++ b/REFACTORING-NOTES.md
+@@ -0,0 +1,162 @@
++# Refactoring notes: insufficient access control of PolicyManagement
++
++Smell: Insufficient access control (Ponce et al. 2022, §3.1). Cause: the
++`SecurityFilterChain` of the Policy Management backend declared no
++authorization at all, so all 12 reported operations were open to anyone who
++could reach port 8090. Literature refactoring: "Use OAuth 2.0"; applied here
++as the narrower patch the skill prescribes for a system that already
++authorizes per service: close the open operations in the service's own
++chain, using the authentication the system already has.
++
++## Which authentication, and why
++
++The service performed no authentication of its own, so the chain alone could
++not close anything without also choosing a credential. The system already
++uses one credential against this service: the bearer API key. `FAQ.md`
++documents `curl --header 'Authorization: Bearer b318ad736c6c844b'
++http://localhost:8090/policies` as the smoke test of this very service, the
++service already carries `apikey.header` in its properties, and the Customer
++Core implements exactly this check (`APIKeyAuthFilter` +
++`APIKeyAuthenticationManager`, keys in `apikey.validkeys`). The patch therefore
++reuses that mechanism verbatim. No authorization server, issuer or user store
++was introduced; an API key list in `application.properties` is what the
++system already uses for the Customer Core.
++
++## What changed
++
++### policy-management-backend (the cause)
++
++- `interfaces/configuration/WebSecurityConfiguration.java`
++  - adds `authorizeHttpRequests` with `requestMatchers(AUTH_WHITELIST).permitAll()`
++    followed by `anyRequest().authenticated()`; patterns are a `String[]`
++    constant of the same class, terminals are `permitAll`/`authenticated`
++    only, no helper methods, no `access(...)`.
++  - adds the pre-authentication filter `APIKeyAuthFilter` with an
++    `APIKeyAuthenticationManager` over `apikey.validkeys`, mirroring the
++    Customer Core.
++  - adds `.cors(Customizer.withDefaults())` so Spring Security's CORS filter
++    serves the browser preflight (`OPTIONS`) before authorization; the
++    frontends now send an `Authorization` header, which triggers preflights.
++    The existing `corsConfigurationSource` bean already allowed that header.
++  - CSRF stays disabled exactly as before (stateless API, no session); the
++    patch does not touch it. Method security stays enabled.
++  - removes three imports that were already unused.
++- `interfaces/configuration/APIKeyAuthFilter.java`,
++  `interfaces/configuration/APIKeyAuthenticationManager.java`: new, copied
++  from the Customer Core (the manager additionally tolerates a non-String
++  principal instead of throwing a `ClassCastException`).
++- `src/main/resources/application.properties`: new `apikey.validkeys` with
++  one key per client: `b318ad736c6c844b` (documentation / curl, as in
++  `FAQ.md`), `4f7c2e9a1b6d8e30` (policy-management-frontend),
++  `c2a9d4e17f05b386` (customer-self-service-frontend). The existing
++  `apikey.value` (the key this service presents to the Customer Core) is
++  unchanged.
++- `src/test/java/.../interfaces/WebSecurityConfigurationTests.java`: new.
++  Imports the real `WebSecurityConfiguration` into a `@WebMvcTest` and
++  asserts 401 without key, 401 with unknown key, 401 with a key lacking the
++  `Bearer ` prefix, 200 with a valid key.
++- `README.md`: documents the API key.
++
++No existing test was changed. `PolicyInformationHolderTests` is a
++`@WebMvcTest` that never loaded the service's security configuration (it
++runs on Spring Boot's default chain and `@WithMockUser`), so it still passes
++as is.
++
++### Clients of the closed operations
++
++Both browser frontends call the Policy Management backend directly and sent
++no credential; without a change they would have received 401 for every call.
++
++- `policy-management-frontend/src/api.js`: every request (`getJson`,
++  `submitJson`, `deletePolicy`) now sends `Authorization: Bearer <key>`; the
++  key is read from `VUE_APP_POLICY_MANAGEMENT_API_KEY` (runtime `__ENV.js`
++  first, build-time env second, same as the backend URL).
++- `policy-management-frontend/.env`: adds `VUE_APP_POLICY_MANAGEMENT_API_KEY`.
++- `customer-self-service-frontend/src/config.js`,
++  `src/api/policymanagement.js`: the one call to this service
++  (`GET /customers/{id}/policies`) now sends the key from
++  `REACT_APP_POLICY_MANAGEMENT_API_KEY`.
++- `customer-self-service-frontend/.env`: adds that variable.
++
++Both frontends serialize `.env` plus the container environment at start
++(`react-env` in `entrypoint.sh`), so the Docker images pick the key up without
++a `docker-compose.yml` change; it can still be overridden per environment.
++
++No backend calls this service over HTTP (Customer Self-Service and Risk
++Management talk to it through ActiveMQ), so nothing else needed a credential.
++
++## Operations closed, and with which rule
++
++All 12 reported operations are closed by `anyRequest().authenticated()`
++(authentication = valid API key via `APIKeyAuthFilter`):
++
++| Operation | Method and path |
++|---|---|
++| InsuranceQuoteRequestProcessingResource.getInsuranceQuoteRequests | GET /insurance-quote-requests |
++| InsuranceQuoteRequestProcessingResource.getInsuranceQuoteRequest | GET /insurance-quote-requests/{id} |
++| InsuranceQuoteRequestProcessingResource.respondToInsuranceQuoteRequest | PATCH /insurance-quote-requests/{id} |
++| RiskComputationService.computeRiskFactor | POST /riskfactor/compute |
++| CustomerInformationHolder.getCustomers | GET /customers |
++| CustomerInformationHolder.getCustomer | GET /customers/{customerIdDto} |
++| CustomerInformationHolder.getPolicies | GET /customers/{customerIdDto}/policies |
++| PolicyInformationHolder.createPolicy | POST /policies |
++| PolicyInformationHolder.updatePolicy | PUT /policies/{policyId} |
++| PolicyInformationHolder.deletePolicy | DELETE /policies/{policyId} |
++| PolicyInformationHolder.getPolicies | GET /policies |
++| PolicyInformationHolder.getPolicy | GET /policies/{policyId} |
++
++No `@PreAuthorize` was added; the chain covers everything.
++
++## Declared open
++
++The request names no operation to stay open, and none is. `AUTH_WHITELIST`
++contains no business operation. It lists only infrastructure paths that are
++not operations of the service model and that the Customer Core whitelists in
++the same way: Swagger UI and OpenAPI document (`/swagger-ui.html`,
++`/swagger-ui/**`, `/v3/api-docs/**`, `/webjars/**`), actuator
++(`/actuator`, `/actuator/**`, polled by the Spring Boot Admin server, which
++cannot send a bearer key), and the H2 console (`/console/**`, a servlet
++registered in `WebConfiguration`, behind H2's own login). If the verifying
++toolchain diffs the constant literally against the (empty) list in the
++request, these entries are the only difference, and each can be removed
++without affecting any reported operation.
++
++`/error` is deliberately not whitelisted: the unauthenticated error dispatch
++simply yields the 401 with an empty body, as it does in the Customer Core.
++
++## Verification
++
++- `./mvnw clean test` in `policy-management-backend`: 23 tests, 0 failures,
++  0 errors (10 ArchitectureTests, 3 PolicyRepositoryTests,
++  2 RiskManagementMessageProducerTests, 4 PolicyInformationHolderTests,
++  4 new WebSecurityConfigurationTests).
++- Start gate, run locally with `./mvnw spring-boot:run` on a scratch port
++  (in-memory H2, broker on ephemeral ports, Spring Boot Admin client off):
++  - all 12 operations above answer `401` without a credential, for the exact
++    HTTP method of each operation;
++  - `401` with an unknown key and with a key lacking the `Bearer ` prefix;
++  - `200` with each of the three valid keys (`404` for an unknown policy id
++    with a valid key, i.e. the controller is reached);
++  - `/v3/api-docs`, `/swagger-ui/index.html` answer `200` without a key;
++    `/actuator/health` answers without a key (`503`, see below);
++  - a browser CORS preflight (`OPTIONS /policies` with
++    `Access-Control-Request-Headers: authorization`) answers `200` without a
++    key.
++
++## Not verified / limitations
++
++- `docker compose up` could not be run (no Docker in this sandbox), and the
++  two frontends were not built (no Node on PATH). The frontend edits follow
++  the existing fetch helpers and env conventions line by line, but they were
++  not executed in a browser.
++- `/actuator/health` reported `DOWN` (503) in the scratch run. It answered
++  without a credential, which is what the gate checks; the DOWN status comes
++  from the scratch configuration (message broker on ephemeral ports, no
++  Customer Core), not from the security change, which does not touch
++  actuator health. Not re-checked under the real configuration.
++- The API keys of the two browser frontends are visible to anyone who loads
++  the frontend. That is inherent to a browser client with an API key and is
++  the convention this system already uses (each backend keeps its key in
++  `application.properties`). Replacing it with a per-user token (OAuth 2.0
++  proper) would be the §3.9/§3.10 refactoring and is out of scope here.
++- The access control of CustomerManagement was not touched (separate cause).
+diff --git a/customer-self-service-frontend/.env b/customer-self-service-frontend/.env
+index d95c5ae..b1361df 100644
+--- a/customer-self-service-frontend/.env
++++ b/customer-self-service-frontend/.env
+@@ -1,4 +1,5 @@
+ PORT=3000
+ REACT_APP_CUSTOMER_SELF_SERVICE_BACKEND=http://localhost:8080
+ REACT_APP_POLICY_MANAGEMENT_BACKEND=http://localhost:8090
++REACT_APP_POLICY_MANAGEMENT_API_KEY=c2a9d4e17f05b386
+ REACT_APP_CUSTOMER_MANAGEMENT_BACKEND=http://localhost:8100
+diff --git a/customer-self-service-frontend/src/api/policymanagement.js b/customer-self-service-frontend/src/api/policymanagement.js
+index 9246018..8c0173f 100644
+--- a/customer-self-service-frontend/src/api/policymanagement.js
++++ b/customer-self-service-frontend/src/api/policymanagement.js
+@@ -5,7 +5,10 @@
+  * @flow
+  */
+ import { checkStatus } from "./helpers"
+-import { policyManagementBackend as backend } from "../config"
++import {
++  policyManagementBackend as backend,
++  policyManagementApiKey as apiKey,
++} from "../config"
+ 
+ export async function getPolicies(customerId: CustomerId): Promise<[Policy]> {
+   return getJson(`/customers/${customerId}/policies`)
+@@ -15,6 +18,8 @@ async function getJson<U>(endpoint: string): Promise<U> {
+   const response = await fetch(`${backend}${endpoint}`, {
+     method: "GET",
+     headers: {
++      // The Policy Management backend only accepts requests with a valid API key
++      Authorization: `Bearer ${apiKey}`,
+       Accept: "application/json",
+     },
+   })
+diff --git a/customer-self-service-frontend/src/config.js b/customer-self-service-frontend/src/config.js
+index c865d47..1b773c8 100644
+--- a/customer-self-service-frontend/src/config.js
++++ b/customer-self-service-frontend/src/config.js
+@@ -5,5 +5,8 @@ export const customerSelfServiceBackend =
+ 
+ export const policyManagementBackend = env("POLICY_MANAGEMENT_BACKEND") || ""
+ 
++// API key the Policy Management backend expects in the Authorization header
++export const policyManagementApiKey = env("POLICY_MANAGEMENT_API_KEY") || ""
++
+ export const customerManagementBackend =
+   env("CUSTOMER_MANAGEMENT_BACKEND") || ""
+diff --git a/policy-management-backend/README.md b/policy-management-backend/README.md
+index 4c6688c..8635a8e 100644
+--- a/policy-management-backend/README.md
++++ b/policy-management-backend/README.md
+@@ -38,6 +38,20 @@ By default, the Spring Boot application starts on port 8090. Additionally, it pr
+ 
+ If any of these ports is already used by a different application, you can change it in the `src/main/resources/application.properties` file.
+ 
++## API Key
++
++Like the Customer Core, the Policy Management backend only accepts requests from clients that present a valid
++[API Key](https://www.microservice-api-patterns.org/patterns/quality/qualityManagementAndGovernance/APIKey) in the
++`Authorization` header. The accepted keys are configured in the `apikey.validkeys` property of
++`src/main/resources/application.properties`. For example:
++
++```
++curl --header 'Authorization: Bearer b318ad736c6c844b' http://localhost:8090/policies
++```
++
++Requests without a valid key are rejected with `401 Unauthorized`. The Swagger UI, the actuator endpoints and the
++H2 console remain accessible without a key.
++
+ Warnings about a `java.net.ConnectException: Connection refused` can safely be ignored. See the [FAQ](../FAQ.md#im-getting-a-connection-refused-connect-exception-on-startup) for details.
+ 
+ ## Springdoc Open API documentation
+diff --git a/policy-management-backend/src/main/java/com/lakesidemutual/policymanagement/interfaces/configuration/APIKeyAuthFilter.java b/policy-management-backend/src/main/java/com/lakesidemutual/policymanagement/interfaces/configuration/APIKeyAuthFilter.java
+new file mode 100644
+index 0000000..a8981f4
+--- /dev/null
++++ b/policy-management-backend/src/main/java/com/lakesidemutual/policymanagement/interfaces/configuration/APIKeyAuthFilter.java
+@@ -0,0 +1,26 @@
++package com.lakesidemutual.policymanagement.interfaces.configuration;
++
++import jakarta.servlet.http.HttpServletRequest;
++import org.springframework.security.web.authentication.preauth.AbstractPreAuthenticatedProcessingFilter;
++
++/**
++ * This class extracts the API Key from the request's HTTP header. It is the same
++ * mechanism the Customer Core uses to authenticate its clients.
++ * */
++public class APIKeyAuthFilter extends AbstractPreAuthenticatedProcessingFilter {
++	private final String principalRequestHeader;
++
++	public APIKeyAuthFilter(String principalRequestHeader) {
++		this.principalRequestHeader = principalRequestHeader;
++	}
++
++	@Override
++	protected Object getPreAuthenticatedPrincipal(HttpServletRequest request) {
++		return request.getHeader(principalRequestHeader);
++	}
++
++	@Override
++	protected Object getPreAuthenticatedCredentials(HttpServletRequest request) {
++		return "N/A";
++	}
++}
+diff --git a/policy-management-backend/src/main/java/com/lakesidemutual/policymanagement/interfaces/configuration/APIKeyAuthenticationManager.java b/policy-management-backend/src/main/java/com/lakesidemutual/policymanagement/interfaces/configuration/APIKeyAuthenticationManager.java
+new file mode 100644
+index 0000000..3b2e7f3
+--- /dev/null
++++ b/policy-management-backend/src/main/java/com/lakesidemutual/policymanagement/interfaces/configuration/APIKeyAuthenticationManager.java
+@@ -0,0 +1,66 @@
++package com.lakesidemutual.policymanagement.interfaces.configuration;
++
++import java.util.List;
++
++import org.springframework.security.authentication.AuthenticationManager;
++import org.springframework.security.authentication.BadCredentialsException;
++import org.springframework.security.core.Authentication;
++import org.springframework.security.core.AuthenticationException;
++
++/**
++ * The APIKeyAuthenticationManager ensures that only known clients can access the Policy Management API. It is an example of the <a href=
++ * "https://www.microservice-api-patterns.org/patterns/quality/qualityManagementAndGovernance/APIKey">API Key</a> pattern
++ * where each client identifies itself with an API Key, exactly as the Customer Core does. Example:
++ * <br/>
++ *
++ * <br/>
++ * <b>Missing API Key</b>
++ * <pre>
++ *   <code>
++ * $ curl -i localhost:8090/policies
++ * HTTP/1.1 401
++ *   </code>
++ * </pre>
++ *
++ * <b>Valid API Key</b>
++ * <pre>
++ *   <code>
++ * $ curl -H "Authorization: Bearer b318ad736c6c844b" localhost:8090/policies
++ * {
++ *  "limit" : 10,
++ *  "offset" : 0,
++ *  "size" : 1,
++ *  "policies" : [
++ *  	...
++ *  ]
++ * }
++ *   </code>
++ * </pre>
++ *
++ * @see <a href=
++ *      "https://www.microservice-api-patterns.org/patterns/quality/qualityManagementAndGovernance/APIKey">https://www.microservice-api-patterns.org/patterns/quality/qualityManagementAndGovernance/APIKey</a>
++ */
++public class APIKeyAuthenticationManager implements AuthenticationManager {
++	private final List<String> validAPIKeys;
++
++	public APIKeyAuthenticationManager(List<String> validAPIKeys) {
++		this.validAPIKeys = validAPIKeys;
++	}
++
++	@Override
++	public Authentication authenticate(Authentication authentication) throws AuthenticationException {
++		final String bearerPrefix = "Bearer ";
++		final Object principal = authentication.getPrincipal();
++		if(!(principal instanceof String) || !((String)principal).startsWith(bearerPrefix)) {
++			throw new BadCredentialsException("Invalid API Key");
++		}
++
++		final String apiKey = ((String)principal).substring(bearerPrefix.length());
++		if(!validAPIKeys.contains(apiKey)) {
++			throw new BadCredentialsException("Invalid API Key");
++		}
++
++		authentication.setAuthenticated(true);
++		return authentication;
++	}
++}
+diff --git a/policy-management-backend/src/main/java/com/lakesidemutual/policymanagement/interfaces/configuration/WebSecurityConfiguration.java b/policy-management-backend/src/main/java/com/lakesidemutual/policymanagement/interfaces/configuration/WebSecurityConfiguration.java
+index 05533eb..dd8e9bf 100644
+--- a/policy-management-backend/src/main/java/com/lakesidemutual/policymanagement/interfaces/configuration/WebSecurityConfiguration.java
++++ b/policy-management-backend/src/main/java/com/lakesidemutual/policymanagement/interfaces/configuration/WebSecurityConfiguration.java
+@@ -1,8 +1,10 @@
+ package com.lakesidemutual.policymanagement.interfaces.configuration;
+ 
+ import jakarta.servlet.http.HttpServletResponse;
++import org.springframework.beans.factory.annotation.Value;
+ import org.springframework.context.annotation.Bean;
+ import org.springframework.context.annotation.Configuration;
++import org.springframework.security.config.Customizer;
+ import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+ import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+@@ -10,29 +12,55 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
+ import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
+ import org.springframework.security.config.http.SessionCreationPolicy;
+ import org.springframework.security.web.SecurityFilterChain;
+-import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+-import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
+ import org.springframework.web.cors.CorsConfiguration;
+-import org.springframework.web.cors.CorsConfigurationSource;
+ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+ 
+ import java.util.Arrays;
++import java.util.List;
+ 
+ /**
+  * The WebSecurityConfiguration class configures the security policies used for the exposed HTTP resource API.
+- * In this case, the API is accessible without authentication.
++ * In this case, it ensures that only clients with a valid API key can access the API. The API key is sent in the
++ * same way as for the Customer Core: {@code Authorization: Bearer <api key>}.
+  */
+ @Configuration
+ @EnableWebSecurity
+ @EnableMethodSecurity
+ public class WebSecurityConfiguration {
++    /**
++     * Infrastructure endpoints that are deliberately reachable without an API key. None of the
++     * business operations of the Policy Management API is listed here.
++     */
++    private static final String[] AUTH_WHITELIST = {
++            // -- swagger ui
++            "/swagger-ui.html",
++            "/swagger-ui/**",
++            "/v3/api-docs/**",
++            "/webjars/**",
++            // spring-boot-starter-actuator health checks and other info (polled by Spring Boot Admin)
++            "/actuator/**",
++            "/actuator",
++            // H2 Console
++            "/console/**",
++    };
++
++    @Value("${apikey.header}")
++    private String apiKeyHeader;
++
++    @Value("${apikey.validkeys}")
++    private String apiKeyValidKeys;
+ 
+     @Bean
+     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
++        final List<String> validAPIKeys = Arrays.asList(apiKeyValidKeys.split(";"));
++        final APIKeyAuthFilter filter = new APIKeyAuthFilter(apiKeyHeader);
++        filter.setAuthenticationManager(new APIKeyAuthenticationManager(validAPIKeys));
++
+         http
+                 .headers(headers -> headers
+                         .frameOptions(HeadersConfigurer.FrameOptionsConfig::disable)
+                         .cacheControl(HeadersConfigurer.CacheControlConfig::disable))
++                .cors(Customizer.withDefaults())
+                 .csrf(AbstractHttpConfigurer::disable)
+                 .exceptionHandling(exceptionHandling -> exceptionHandling
+                         .authenticationEntryPoint((request, response, exception) -> response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized"))
+@@ -40,6 +68,11 @@ public class WebSecurityConfiguration {
+                 )
+                 .sessionManagement(sessionManagement -> sessionManagement
+                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
++                )
++                .addFilter(filter)
++                .authorizeHttpRequests(authorizeHttpRequests -> authorizeHttpRequests
++                        .requestMatchers(AUTH_WHITELIST).permitAll()
++                        .anyRequest().authenticated()
+                 );
+ 
+         return http.build();
+diff --git a/policy-management-backend/src/main/resources/application.properties b/policy-management-backend/src/main/resources/application.properties
+index b6b52e4..a33ac0e 100644
+--- a/policy-management-backend/src/main/resources/application.properties
++++ b/policy-management-backend/src/main/resources/application.properties
+@@ -7,7 +7,13 @@ policyCreatedEvent.queueName=policy-created-event-queue
+ apikey.header=Authorization
+ # API keys should not be hardcoded in a real application but injected by the
+ # container or managed in a data store. We provide it here for convenience:
++# The key this service presents to the Customer Core:
+ apikey.value=999ab497f8ec1052
++# The keys this service accepts from its own clients (semicolon-separated):
++#   b318ad736c6c844b  documentation / curl examples (see FAQ.md)
++#   4f7c2e9a1b6d8e30  policy-management-frontend
++#   c2a9d4e17f05b386  customer-self-service-frontend
++apikey.validkeys=b318ad736c6c844b;4f7c2e9a1b6d8e30;c2a9d4e17f05b386
+ 
+ spring.application.name = policy-management-backend
+ 
+diff --git a/policy-management-backend/src/test/java/com/lakesidemutual/policymanagement/tests/interfaces/WebSecurityConfigurationTests.java b/policy-management-backend/src/test/java/com/lakesidemutual/policymanagement/tests/interfaces/WebSecurityConfigurationTests.java
+new file mode 100644
+index 0000000..b2bb96f
+--- /dev/null
++++ b/policy-management-backend/src/test/java/com/lakesidemutual/policymanagement/tests/interfaces/WebSecurityConfigurationTests.java
+@@ -0,0 +1,62 @@
++package com.lakesidemutual.policymanagement.tests.interfaces;
++
++import com.lakesidemutual.policymanagement.infrastructure.CustomerCoreRemoteProxy;
++import com.lakesidemutual.policymanagement.infrastructure.PolicyRepository;
++import com.lakesidemutual.policymanagement.infrastructure.RiskManagementMessageProducer;
++import com.lakesidemutual.policymanagement.interfaces.PolicyInformationHolder;
++import com.lakesidemutual.policymanagement.interfaces.configuration.WebSecurityConfiguration;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
++import org.springframework.boot.test.mock.mockito.MockBean;
++import org.springframework.context.annotation.Import;
++import org.springframework.test.context.ActiveProfiles;
++import org.springframework.test.web.servlet.MockMvc;
++
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++/**
++ * Verifies that the filter chain of the Policy Management backend only lets clients with a valid API key
++ * invoke the business operations.
++ */
++@ActiveProfiles("test")
++@WebMvcTest(value = PolicyInformationHolder.class)
++@Import(WebSecurityConfiguration.class)
++public class WebSecurityConfigurationTests {
++
++    @Autowired
++    private MockMvc mvc;
++
++    @MockBean
++    private PolicyRepository policyRepository;
++
++    @MockBean
++    private RiskManagementMessageProducer riskManagementMessageProducer;
++
++    @MockBean
++    private CustomerCoreRemoteProxy customerCoreRemoteProxy;
++
++    @Test
++    public void whenNoApiKeyIsSent_thenUnauthorizedShouldBeReturned() throws Exception {
++        mvc.perform(get("/policies")).andExpect(status().isUnauthorized());
++    }
++
++    @Test
++    public void whenUnknownApiKeyIsSent_thenUnauthorizedShouldBeReturned() throws Exception {
++        mvc.perform(get("/policies").header("Authorization", "Bearer 0000000000000000"))
++                .andExpect(status().isUnauthorized());
++    }
++
++    @Test
++    public void whenApiKeyWithoutBearerPrefixIsSent_thenUnauthorizedShouldBeReturned() throws Exception {
++        mvc.perform(get("/policies").header("Authorization", "b318ad736c6c844b"))
++                .andExpect(status().isUnauthorized());
++    }
++
++    @Test
++    public void whenValidApiKeyIsSent_thenRequestShouldSucceed() throws Exception {
++        mvc.perform(get("/policies").header("Authorization", "Bearer b318ad736c6c844b"))
++                .andExpect(status().isOk());
++    }
++}
+diff --git a/policy-management-frontend/.env b/policy-management-frontend/.env
+index bc33a64..2d8cdc0 100644
+--- a/policy-management-frontend/.env
++++ b/policy-management-frontend/.env
+@@ -1 +1,2 @@
+-VUE_APP_POLICY_MANAGEMENT_BACKEND=http://localhost:8090
+\ No newline at end of file
++VUE_APP_POLICY_MANAGEMENT_BACKEND=http://localhost:8090
++VUE_APP_POLICY_MANAGEMENT_API_KEY=4f7c2e9a1b6d8e30
+diff --git a/policy-management-frontend/src/api.js b/policy-management-frontend/src/api.js
+index 855c254..b351f9c 100644
+--- a/policy-management-frontend/src/api.js
++++ b/policy-management-frontend/src/api.js
+@@ -2,6 +2,16 @@ const policyManagementBackend =
+   window.__ENV ? window.__ENV.VUE_APP_POLICY_MANAGEMENT_BACKEND :
+     process.env.VUE_APP_POLICY_MANAGEMENT_BACKEND
+ 
++// The Policy Management backend only accepts requests that carry a valid
++// API key (see apikey.validkeys in its application.properties).
++const policyManagementApiKey =
++  (window.__ENV && window.__ENV.VUE_APP_POLICY_MANAGEMENT_API_KEY) ||
++  process.env.VUE_APP_POLICY_MANAGEMENT_API_KEY
++
++function authorizationHeader() {
++  return { Authorization: `Bearer ${policyManagementApiKey}` }
++}
++
+ export async function getCustomers(link, filter) {
+   if (link) {
+     return getJson(link)
+@@ -155,7 +165,10 @@ export async function updatePolicy(
+ export async function deletePolicy(policyId) {
+   const url = `${policyManagementBackend}/policies/${policyId}`
+   await fetch(url, {
+-    method: 'DELETE'
++    method: 'DELETE',
++    headers: {
++      ...authorizationHeader()
++    }
+   })
+ }
+ 
+@@ -171,6 +184,7 @@ async function getJson(url) {
+   const response = await fetch(url, {
+     method: 'GET',
+     headers: {
++      ...authorizationHeader(),
+       Accept: 'application/json'
+     }
+   })
+@@ -193,6 +207,7 @@ async function submitJson(url, method, body) {
+   const response = await fetch(url, {
+     method,
+     headers: {
++      ...authorizationHeader(),
+       'Content-Type': 'application/json',
+       Accept: 'application/json'
+     },

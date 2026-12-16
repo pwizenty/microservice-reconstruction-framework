@@ -1,0 +1,21 @@
+cause         access:PolicyManagement
+label         the access control of PolicyManagement
+findings      12
+smell         Insufficient access control
+keepOpen      none (chosen by the user)
+skill         lemma-smell-refactoring:resolve-insufficient-access-control (copied verbatim as skill.md)
+target        /Users/phil/Entwicklung/MSA-Examples/lakeside-review/e2e-access
+base          622632f7a9a2fb9f70ee48ccc94ee0265c1e6fad
+
+model         claude-fable-5-1
+cli           2.1.292 (Claude Code)
+session       9e7f9eef-0287-448e-a0bf-84b6828a0012
+turns         83
+duration_s    1029
+cost_usd      5.876830750000001
+outcome       patch produced
+
+Not verified here. A patch is not evidence that the smell is resolved -
+that needs the verification step: re-reconstruct, re-detect, and confirm
+the finding count fell, the build is green on a clean checkout, and the
+system still starts.

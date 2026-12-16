@@ -186,6 +186,11 @@ declared exceptions include `GET /cities/{postalCode}`, measured live as
 live as reachable without one. The two measurements the plan named are the
 two the detection now explains.
 
+The resolution, measured: two generated proposals through the LEMMA
+quickfix path, 18 → 6 → 0, both REPAIR COMPLETE on six gates, at the price
+of two §3.6 findings the patches introduce. The protocol and every artefact
+are the validation package `validation/2026-12-16-access-control/`.
+
 ## 5. Where its view ends
 
 - **Spring only.** RiskManagement is Node and Express; whether its router
