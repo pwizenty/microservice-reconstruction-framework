@@ -1,0 +1,275 @@
+diff --git a/.env.example b/.env.example
+new file mode 100644
+index 0000000..947944f
+--- /dev/null
++++ b/.env.example
+@@ -0,0 +1,7 @@
++# Secrets the deployment supplies to the services. Copy this file to .env and
++# fill in the values, or run scripts/generate-secrets.sh for development
++# values. Never commit .env.
++CUSTOMER_CORE_DB_PASSWORD=
++CUSTOMER_MANAGEMENT_DB_PASSWORD=
++CUSTOMER_SELF_SERVICE_DB_PASSWORD=
++POLICY_MANAGEMENT_DB_PASSWORD=
+diff --git a/.gitignore b/.gitignore
+index 557f204..6d8a25c 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -13,3 +13,6 @@ _cacache/
+ _logs/
+ _npx/
+ _update-notifier-last-checked
++
++# Secrets supplied by the deployment; see .env.example
++.env
+diff --git a/README.md b/README.md
+index ea91460..324a95f 100644
+--- a/README.md
++++ b/README.md
+@@ -78,7 +78,7 @@ consult the README of the corresponding component:
+ 
+ ## Docker
+ 
+-All projects come with Dockerfiles that can be used to run the services as Docker containers. The [docker-compose.yml](./docker-compose.yml) builds and starts all applications in a single command. See the [docker-compose.yml](./docker-compose.yml) for more information. Note that building the images takes some time (without caches, our most recent build took 6 minutes on a development machine).
++All projects come with Dockerfiles that can be used to run the services as Docker containers. The [docker-compose.yml](./docker-compose.yml) builds and starts all applications in a single command. The services read their secrets from a `.env` file beside it, which is not committed: copy `.env.example` to `.env` and fill in the values, or run `scripts/generate-secrets.sh` for development values. See the [docker-compose.yml](./docker-compose.yml) for more information. Note that building the images takes some time (without caches, our most recent build took 6 minutes on a development machine).
+ 
+ ## Data Stores
+ 
+diff --git a/REFACTORING-NOTES.md b/REFACTORING-NOTES.md
+new file mode 100644
+index 0000000..c1971e7
+--- /dev/null
++++ b/REFACTORING-NOTES.md
+@@ -0,0 +1,43 @@
++# Refactoring notes
++
++## Hardcoded secrets (Ponce et al. 2022, §3.6)
++
++### Cause `credential:database`
++
++`spring.datasource.password` was a literal (`sa`) in the `application.properties`
++of the four Java services. Each now references an environment variable with
++no default:
++
++| Service | Name |
++|---|---|
++| customer-core | `CUSTOMER_CORE_DB_PASSWORD` |
++| customer-management-backend | `CUSTOMER_MANAGEMENT_DB_PASSWORD` |
++| customer-self-service-backend | `CUSTOMER_SELF_SERVICE_DB_PASSWORD` |
++| policy-management-backend | `POLICY_MANAGEMENT_DB_PASSWORD` |
++
++`docker-compose.yml` forwards each name from a gitignored `.env` (`env_file`
++plus a bare entry under `environment:`); `.env.example` lists the names, and
++`scripts/generate-secrets.sh` writes a `.env` with random development values.
++
++Assumed: the H2 databases are created by the services themselves, so any
++password works and nothing has to be migrated. The user name `sa` is not a
++credential and stays.
++
++### Tests
++
++The context tests of customer-core, customer-self-service-backend and
++policy-management-backend run with the `test` profile, whose properties now
++set `spring.datasource.password = test-only`; `PolicyRepositoryTests`
++(`@DataJpaTest`, no profile) sets it in its annotation. No test was disabled
++and no assertion changed. customer-management-backend starts no context in
++its tests.
++
++### Not verified here
++
++- `customer-core/nginx-loadbalancing/docker-compose.yml` and
++  `kubernetes/docker-compose.yml` are deployment variants; they were not
++  changed and need the same `env_file` to start.
++- The values now rest in a plain `.env` and reach the process as environment
++  variables. The paper's refactoring, *Encrypt Secrets at Rest*, asks for a
++  store that keeps them encrypted; see the toolchain's proposal record for the
++  suggested next step.
+diff --git a/customer-core/src/main/resources/application.properties b/customer-core/src/main/resources/application.properties
+index 7cf9721..4f7aee2 100644
+--- a/customer-core/src/main/resources/application.properties
++++ b/customer-core/src/main/resources/application.properties
+@@ -5,7 +5,7 @@ spring.jackson.default-property-inclusion=NON_NULL
+ 
+ spring.datasource.url = jdbc:h2:file:./customercore
+ spring.datasource.username = sa
+-spring.datasource.password = sa
++spring.datasource.password = ${CUSTOMER_CORE_DB_PASSWORD}
+ spring.datasource.driver-class-name = org.h2.Driver
+ 
+ spring.jpa.hibernate.ddl-auto=create-drop
+diff --git a/customer-core/src/test/resources/application-test.properties b/customer-core/src/test/resources/application-test.properties
+index 3dd5889..fb21793 100644
+--- a/customer-core/src/test/resources/application-test.properties
++++ b/customer-core/src/test/resources/application-test.properties
+@@ -1,4 +1,8 @@
+ spring.config.import: optional:configserver:http://localhost:8888
+ spring.datasource.url = jdbc:h2:mem:test
+ spring.jpa.properties.hibernate.dialect = org.hibernate.dialect.H2Dialect
+-spring.boot.admin.client.instance.service-base-url = http://localhost:9000
+\ No newline at end of file
++spring.boot.admin.client.instance.service-base-url = http://localhost:9000
++
++# Test-only values for the placeholders of application.properties; the real
++# values come from the environment, never from the repository.
++spring.datasource.password = test-only
+diff --git a/customer-management-backend/src/main/resources/application.properties b/customer-management-backend/src/main/resources/application.properties
+index c5b3129..92648e7 100644
+--- a/customer-management-backend/src/main/resources/application.properties
++++ b/customer-management-backend/src/main/resources/application.properties
+@@ -10,7 +10,7 @@ spring.jackson.default-property-inclusion=NON_NULL
+ 
+ spring.datasource.url = jdbc:h2:file:./customermanagement
+ spring.datasource.username = sa
+-spring.datasource.password = sa
++spring.datasource.password = ${CUSTOMER_MANAGEMENT_DB_PASSWORD}
+ spring.datasource.driver-class-name = org.h2.Driver
+ 
+ spring.jpa.show-sql=false
+diff --git a/customer-self-service-backend/src/main/resources/application.properties b/customer-self-service-backend/src/main/resources/application.properties
+index c6f10e6..4664a9b 100644
+--- a/customer-self-service-backend/src/main/resources/application.properties
++++ b/customer-self-service-backend/src/main/resources/application.properties
+@@ -26,7 +26,7 @@ spring.jackson.default-property-inclusion=NON_NULL
+ 
+ spring.datasource.url = jdbc:h2:file:./customerselfservice
+ spring.datasource.username = sa
+-spring.datasource.password = sa
++spring.datasource.password = ${CUSTOMER_SELF_SERVICE_DB_PASSWORD}
+ spring.datasource.driver-class-name = org.h2.Driver
+ 
+ spring.jpa.show-sql=false
+diff --git a/customer-self-service-backend/src/test/resources/application-test.properties b/customer-self-service-backend/src/test/resources/application-test.properties
+index 4f8e189..203471a 100644
+--- a/customer-self-service-backend/src/test/resources/application-test.properties
++++ b/customer-self-service-backend/src/test/resources/application-test.properties
+@@ -1,4 +1,8 @@
+ customercore.baseURL=http://localhost:8110
+ spring.config.import: optional:configserver:http://localhost:8888
+ spring.datasource.url = jdbc:h2:mem:test
+-spring.jpa.properties.hibernate.dialect = org.hibernate.dialect.H2Dialect
+\ No newline at end of file
++spring.jpa.properties.hibernate.dialect = org.hibernate.dialect.H2Dialect
++
++# Test-only values for the placeholders of application.properties; the real
++# values come from the environment, never from the repository.
++spring.datasource.password = test-only
+diff --git a/docker-compose.yml b/docker-compose.yml
+index bd0728a..47cc7ac 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -30,18 +30,24 @@ services:
+ 
+   customer-core:
+     build: customer-core
++    env_file:
++      - .env
+     image: lakesidemutual/customer-core
+     environment:
++      - CUSTOMER_CORE_DB_PASSWORD
+       - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000"
+     ports:
+       - "8110:8110"
+ 
+   customer-management-backend:
+     build: customer-management-backend
++    env_file:
++      - .env
+     image: lakesidemutual/customer-management-backend
+     depends_on:
+       - customer-core
+     environment:
++      - CUSTOMER_MANAGEMENT_DB_PASSWORD
+       - "CUSTOMERCORE_BASEURL=http://customer-core:8110"
+       - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000"
+     ports:
+@@ -61,10 +67,13 @@ services:
+ 
+   policy-management-backend:
+     build: policy-management-backend
++    env_file:
++      - .env
+     image: lakesidemutual/policy-management-backend
+     depends_on:
+       - customer-core
+     environment:
++      - POLICY_MANAGEMENT_DB_PASSWORD
+       - "CUSTOMERCORE_BASEURL=http://customer-core:8110"
+       - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000"
+     ports:
+@@ -84,11 +93,14 @@ services:
+ 
+   customer-self-service-backend:
+     build: customer-self-service-backend
++    env_file:
++      - .env
+     image: lakesidemutual/customer-self-service-backend
+     depends_on:
+       - customer-core
+       - policy-management-backend
+     environment:
++      - CUSTOMER_SELF_SERVICE_DB_PASSWORD
+       - "CUSTOMERCORE_BASEURL=http://customer-core:8110"
+       - "POLICYMANAGEMENT_TCPBROKERBINDADDRESS=tcp://policy-management-backend:61616"
+       - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000"
+diff --git a/policy-management-backend/src/main/resources/application.properties b/policy-management-backend/src/main/resources/application.properties
+index b6b52e4..d401c71 100644
+--- a/policy-management-backend/src/main/resources/application.properties
++++ b/policy-management-backend/src/main/resources/application.properties
+@@ -16,7 +16,7 @@ spring.jackson.default-property-inclusion=NON_NULL
+ 
+ spring.datasource.url = jdbc:h2:file:./policymanagement
+ spring.datasource.username = sa
+-spring.datasource.password = sa
++spring.datasource.password = ${POLICY_MANAGEMENT_DB_PASSWORD}
+ spring.datasource.driver-class-name = org.h2.Driver
+ 
+ spring.jpa.show-sql=false
+diff --git a/policy-management-backend/src/test/java/com/lakesidemutual/policymanagement/tests/infrastructure/PolicyRepositoryTests.java b/policy-management-backend/src/test/java/com/lakesidemutual/policymanagement/tests/infrastructure/PolicyRepositoryTests.java
+index a902725..0af8794 100644
+--- a/policy-management-backend/src/test/java/com/lakesidemutual/policymanagement/tests/infrastructure/PolicyRepositoryTests.java
++++ b/policy-management-backend/src/test/java/com/lakesidemutual/policymanagement/tests/infrastructure/PolicyRepositoryTests.java
+@@ -16,7 +16,7 @@ import java.util.List;
+ 
+ import static org.assertj.core.api.Assertions.assertThat;
+ 
+-@DataJpaTest
++@DataJpaTest(properties = "spring.datasource.password=test-only")
+ public class PolicyRepositoryTests {
+     @Autowired
+     private PolicyRepository policyRepository;
+diff --git a/policy-management-backend/src/test/resources/application-test.properties b/policy-management-backend/src/test/resources/application-test.properties
+new file mode 100644
+index 0000000..214309e
+--- /dev/null
++++ b/policy-management-backend/src/test/resources/application-test.properties
+@@ -0,0 +1,3 @@
++# Test-only values for the placeholders of application.properties; the real
++# values come from the environment, never from the repository.
++spring.datasource.password = test-only
+diff --git a/scripts/generate-secrets.sh b/scripts/generate-secrets.sh
+new file mode 100755
+index 0000000..1fb86af
+--- /dev/null
++++ b/scripts/generate-secrets.sh
+@@ -0,0 +1,21 @@
++#!/usr/bin/env bash
++#
++# Write a .env with random development secrets for docker compose. The values
++# are generated, never committed: .env is gitignored and .env.example lists
++# the names.
++set -euo pipefail
++cd "$(dirname "${BASH_SOURCE[0]}")/.."
++if [[ -f .env ]]; then
++    echo ".env exists, nothing generated"
++    exit 0
++fi
++random() { LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 32; }
++{
++    while IFS= read -r line; do
++        case "$line" in
++            ''|'#'*) continue ;;
++            *=*) echo "${line%%=*}=$(random)" ;;
++        esac
++    done < .env.example
++} > .env
++echo "wrote .env with $(grep -c = .env) secret(s)"

@@ -1,0 +1,255 @@
+{
+  "contexts": [
+    {
+      "collections": [],
+      "data": [],
+      "data_structures": [],
+      "enums": [],
+      "name": "Injected",
+      "origin_file": "src/injected/src/main/java/com/example/injected/InjectedApplication.java",
+      "qualified_name": "com.example.injected.Injected"
+    },
+    {
+      "collections": [],
+      "data": [],
+      "data_structures": [],
+      "enums": [],
+      "name": "Literal",
+      "origin_file": "src/literal/src/main/java/com/example/literal/LiteralApplication.java",
+      "qualified_name": "com.example.literal.Literal"
+    },
+    {
+      "collections": [],
+      "data": [],
+      "data_structures": [],
+      "enums": [],
+      "name": "Store",
+      "origin_file": "src/store/src/main/java/com/example/store/StoreApplication.java",
+      "qualified_name": "com.example.store.Store"
+    }
+  ],
+  "microservices": [
+    {
+      "data": [
+        {
+          "name": "public",
+          "values": {}
+        },
+        {
+          "name": "functional",
+          "values": {}
+        }
+      ],
+      "interfaces": [],
+      "name": "Injected",
+      "origin_file": "src/injected/src/main/java/com/example/injected/InjectedApplication.java",
+      "qualified_name": "com.example.injected.Injected"
+    },
+    {
+      "data": [
+        {
+          "name": "public",
+          "values": {}
+        },
+        {
+          "name": "functional",
+          "values": {}
+        }
+      ],
+      "interfaces": [],
+      "name": "Literal",
+      "origin_file": "src/literal/src/main/java/com/example/literal/LiteralApplication.java",
+      "qualified_name": "com.example.literal.Literal"
+    },
+    {
+      "data": [
+        {
+          "name": "public",
+          "values": {}
+        },
+        {
+          "name": "functional",
+          "values": {}
+        }
+      ],
+      "interfaces": [],
+      "name": "Store",
+      "origin_file": "src/store/src/main/java/com/example/store/StoreApplication.java",
+      "qualified_name": "com.example.store.Store"
+    }
+  ],
+  "operation": [
+    {
+      "data": [
+        {
+          "name": "ComposeService",
+          "values": {
+            "Name": "literal"
+          }
+        },
+        {
+          "name": "ServiceProperties",
+          "values": {
+            "serverPort": "8081",
+            "springApplicationName": "literal"
+          }
+        },
+        {
+          "name": "ConfiguredCredential",
+          "values": {
+            "kind": "apiKey",
+            "property": "apikey.value",
+            "valueForm": "literal",
+            "valueSource": "src/literal/src/main/resources/application.properties"
+          }
+        },
+        {
+          "name": "ConfiguredCredential",
+          "values": {
+            "kind": "broker",
+            "property": "spring.activemq.password",
+            "valueForm": "literal",
+            "valueSource": "src/literal/src/main/resources/application.properties"
+          }
+        },
+        {
+          "name": "ConfiguredCredential",
+          "values": {
+            "kind": "database",
+            "property": "spring.datasource.password",
+            "valueForm": "literal",
+            "valueSource": "src/literal/src/main/resources/application.properties"
+          }
+        },
+        {
+          "name": "ConfiguredCredential",
+          "values": {
+            "kind": "unclassified",
+            "property": "unrecognised.service.credentials",
+            "valueForm": "literal",
+            "valueSource": "src/literal/src/main/resources/application.properties"
+          }
+        }
+      ],
+      "depends_on": [],
+      "deployed_services": [
+        {
+          "name": "Literal",
+          "qualified_name": "com.example.literal.Literal"
+        }
+      ],
+      "name": "LiteralContainer",
+      "node_type": "CONTAINER",
+      "operation_environment": "eclipse-temurin:21-jre",
+      "origin_file": "src/docker-compose.yml",
+      "qualified_name": "LiteralContainer"
+    },
+    {
+      "data": [
+        {
+          "name": "ComposeService",
+          "values": {
+            "Name": "injected"
+          }
+        },
+        {
+          "name": "ServiceProperties",
+          "values": {
+            "serverPort": "8082",
+            "springApplicationName": "injected"
+          }
+        },
+        {
+          "name": "ConfiguredCredential",
+          "values": {
+            "hasDefault": "true",
+            "kind": "broker",
+            "placeholder": "ACTIVEMQ_PASSWORD",
+            "property": "spring.activemq.password",
+            "valueForm": "placeholder",
+            "valueSource": "src/injected/src/main/resources/application.properties"
+          }
+        },
+        {
+          "name": "ConfiguredCredential",
+          "values": {
+            "kind": "database",
+            "placeholder": "DB_PASSWORD",
+            "property": "spring.datasource.password",
+            "valueForm": "placeholder",
+            "valueSource": "src/injected/src/main/resources/application.properties"
+          }
+        }
+      ],
+      "depends_on": [],
+      "deployed_services": [
+        {
+          "name": "Injected",
+          "qualified_name": "com.example.injected.Injected"
+        }
+      ],
+      "name": "InjectedContainer",
+      "node_type": "CONTAINER",
+      "operation_environment": "eclipse-temurin:21-jre",
+      "origin_file": "src/docker-compose.yml",
+      "qualified_name": "InjectedContainer"
+    },
+    {
+      "data": [
+        {
+          "name": "ComposeService",
+          "values": {
+            "Name": "store"
+          }
+        },
+        {
+          "name": "ServiceProperties",
+          "values": {
+            "serverPort": "8443",
+            "springApplicationName": "store"
+          }
+        },
+        {
+          "name": "ConfiguredCredential",
+          "values": {
+            "kind": "keyStore",
+            "property": "server.ssl.key-store-password",
+            "valueForm": "literal",
+            "valueSource": "src/store/src/main/resources/application.properties"
+          }
+        },
+        {
+          "name": "ConfiguredCredential",
+          "values": {
+            "kind": "database",
+            "property": "spring.datasource.password",
+            "valueForm": "empty",
+            "valueSource": "src/store/src/main/resources/application.properties"
+          }
+        },
+        {
+          "name": "ConfiguredCredential",
+          "values": {
+            "kind": "database",
+            "profile": "test",
+            "property": "spring.datasource.password",
+            "valueForm": "literal",
+            "valueSource": "src/store/src/main/resources/application-test.properties"
+          }
+        }
+      ],
+      "depends_on": [],
+      "deployed_services": [
+        {
+          "name": "Store",
+          "qualified_name": "com.example.store.Store"
+        }
+      ],
+      "name": "StoreContainer",
+      "node_type": "CONTAINER",
+      "operation_environment": "eclipse-temurin:21-jre",
+      "origin_file": "src/docker-compose.yml",
+      "qualified_name": "StoreContainer"
+    }
+  ]
+}

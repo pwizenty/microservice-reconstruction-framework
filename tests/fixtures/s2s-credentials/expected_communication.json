@@ -1,0 +1,47 @@
+{
+  "Injected": {
+    "transport": null,
+    "calls": [],
+    "endpoints": [],
+    "channels": [],
+    "server": [
+      {
+        "connector": "server",
+        "port": "8082",
+        "protocol": "http",
+        "tlsEnabled": "false",
+        "valueSource": "src/injected/src/main/resources/application.properties"
+      }
+    ]
+  },
+  "Literal": {
+    "transport": null,
+    "calls": [],
+    "endpoints": [],
+    "channels": [],
+    "server": [
+      {
+        "connector": "server",
+        "port": "8081",
+        "protocol": "http",
+        "tlsEnabled": "false",
+        "valueSource": "src/literal/src/main/resources/application.properties"
+      }
+    ]
+  },
+  "Store": {
+    "transport": null,
+    "calls": [],
+    "endpoints": [],
+    "channels": [],
+    "server": [
+      {
+        "connector": "server",
+        "port": "8443",
+        "protocol": "http",
+        "tlsEnabled": "false",
+        "valueSource": "src/store/src/main/resources/application.properties"
+      }
+    ]
+  }
+}

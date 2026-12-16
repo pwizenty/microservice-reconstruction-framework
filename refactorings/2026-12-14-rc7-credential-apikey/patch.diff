@@ -1,0 +1,179 @@
+diff --git a/.env.example b/.env.example
+index 947944f..3d2cdf7 100644
+--- a/.env.example
++++ b/.env.example
+@@ -5,3 +5,9 @@ CUSTOMER_CORE_DB_PASSWORD=
+ CUSTOMER_MANAGEMENT_DB_PASSWORD=
+ CUSTOMER_SELF_SERVICE_DB_PASSWORD=
+ POLICY_MANAGEMENT_DB_PASSWORD=
++# One key per caller of the Customer Core, and the list it accepts:
++# CUSTOMER_CORE_API_KEYS holds the three caller keys separated by ';'.
++CUSTOMER_MANAGEMENT_API_KEY=
++CUSTOMER_SELF_SERVICE_API_KEY=
++POLICY_MANAGEMENT_API_KEY=
++CUSTOMER_CORE_API_KEYS=
+diff --git a/REFACTORING-NOTES.md b/REFACTORING-NOTES.md
+index c1971e7..efb9b4b 100644
+--- a/REFACTORING-NOTES.md
++++ b/REFACTORING-NOTES.md
+@@ -23,6 +23,24 @@ Assumed: the H2 databases are created by the services themselves, so any
+ password works and nothing has to be migrated. The user name `sa` is not a
+ credential and stays.
+ 
++### Cause `credential:apiKey`
++
++`apikey.validkeys` of customer-core listed its three accepted keys as a
++literal, and each of the three callers held its key as a literal
++`apikey.value`. Both ends now reference the environment:
++
++| Service | Name |
++|---|---|
++| customer-core | `CUSTOMER_CORE_API_KEYS` (the callers' keys, `;`-separated) |
++| customer-management-backend | `CUSTOMER_MANAGEMENT_API_KEY` |
++| customer-self-service-backend | `CUSTOMER_SELF_SERVICE_API_KEY` |
++| policy-management-backend | `POLICY_MANAGEMENT_API_KEY` |
++
++`scripts/generate-secrets.sh` generates the three caller keys and builds the
++Customer Core's list from them, so the pair stays consistent. The API-key
++filter and the header name are unchanged; a request without a key is still
++refused.
++
+ ### Tests
+ 
+ The context tests of customer-core, customer-self-service-backend and
+diff --git a/customer-core/src/main/resources/application.properties b/customer-core/src/main/resources/application.properties
+index 4f7aee2..1f60ad1 100644
+--- a/customer-core/src/main/resources/application.properties
++++ b/customer-core/src/main/resources/application.properties
+@@ -17,9 +17,9 @@ management.endpoints.web.exposure.include=*
+ management.info.git.mode=full
+ 
+ apikey.header=Authorization
+-# API keys should not be hardcoded in a real application but injected by the
+-# container or managed in a data store. We provide it here for convenience:
+-apikey.validkeys=b318ad736c6c844b;999ab497f8ec1052;9b93ebe19e16bbbd
++# The accepted keys, separated by ';', supplied by the deployment (see
++# .env.example); each caller holds one of them under its own name.
++apikey.validkeys=${CUSTOMER_CORE_API_KEYS}
+ 
+ # needed to get Thymeleaf/Web Services demo to work (TODO tbc):
+ spring.main.allow-bean-definition-overriding=true
+diff --git a/customer-core/src/test/resources/application-test.properties b/customer-core/src/test/resources/application-test.properties
+index fb21793..e7666f9 100644
+--- a/customer-core/src/test/resources/application-test.properties
++++ b/customer-core/src/test/resources/application-test.properties
+@@ -6,3 +6,4 @@ spring.boot.admin.client.instance.service-base-url = http://localhost:9000
+ # Test-only values for the placeholders of application.properties; the real
+ # values come from the environment, never from the repository.
+ spring.datasource.password = test-only
++apikey.validkeys = test-only-key
+diff --git a/customer-management-backend/src/main/resources/application.properties b/customer-management-backend/src/main/resources/application.properties
+index 92648e7..2166827 100644
+--- a/customer-management-backend/src/main/resources/application.properties
++++ b/customer-management-backend/src/main/resources/application.properties
+@@ -1,7 +1,7 @@
+ apikey.header=Authorization
+ # API keys should not be hardcoded in a real application but injected by the
+ # container or managed in a data store. We provide it here for convenience:
+-apikey.value=9b93ebe19e16bbbd
++apikey.value=${CUSTOMER_MANAGEMENT_API_KEY}
+ 
+ spring.application.name = customer-management-backend
+ 
+diff --git a/customer-self-service-backend/src/main/resources/application.properties b/customer-self-service-backend/src/main/resources/application.properties
+index 4664a9b..1548142 100644
+--- a/customer-self-service-backend/src/main/resources/application.properties
++++ b/customer-self-service-backend/src/main/resources/application.properties
+@@ -15,7 +15,7 @@ rate.limit.perMinute=60
+ apikey.header=Authorization
+ # API keys should not be hardcoded in a real application but injected by the
+ # container or managed in a data store. We provide it here for convenience:
+-apikey.value=b318ad736c6c844b
++apikey.value=${CUSTOMER_SELF_SERVICE_API_KEY}
+ 
+ policymanagement.tcpBrokerBindAddress=tcp://localhost:61616
+ 
+diff --git a/customer-self-service-backend/src/test/resources/application-test.properties b/customer-self-service-backend/src/test/resources/application-test.properties
+index 203471a..4dacb92 100644
+--- a/customer-self-service-backend/src/test/resources/application-test.properties
++++ b/customer-self-service-backend/src/test/resources/application-test.properties
+@@ -6,3 +6,4 @@ spring.jpa.properties.hibernate.dialect = org.hibernate.dialect.H2Dialect
+ # Test-only values for the placeholders of application.properties; the real
+ # values come from the environment, never from the repository.
+ spring.datasource.password = test-only
++apikey.value = test-only-key
+diff --git a/docker-compose.yml b/docker-compose.yml
+index 47cc7ac..794cb0e 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -34,6 +34,7 @@ services:
+       - .env
+     image: lakesidemutual/customer-core
+     environment:
++      - CUSTOMER_CORE_API_KEYS
+       - CUSTOMER_CORE_DB_PASSWORD
+       - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000"
+     ports:
+@@ -47,6 +48,7 @@ services:
+     depends_on:
+       - customer-core
+     environment:
++      - CUSTOMER_MANAGEMENT_API_KEY
+       - CUSTOMER_MANAGEMENT_DB_PASSWORD
+       - "CUSTOMERCORE_BASEURL=http://customer-core:8110"
+       - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000"
+@@ -73,6 +75,7 @@ services:
+     depends_on:
+       - customer-core
+     environment:
++      - POLICY_MANAGEMENT_API_KEY
+       - POLICY_MANAGEMENT_DB_PASSWORD
+       - "CUSTOMERCORE_BASEURL=http://customer-core:8110"
+       - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000"
+@@ -100,6 +103,7 @@ services:
+       - customer-core
+       - policy-management-backend
+     environment:
++      - CUSTOMER_SELF_SERVICE_API_KEY
+       - CUSTOMER_SELF_SERVICE_DB_PASSWORD
+       - "CUSTOMERCORE_BASEURL=http://customer-core:8110"
+       - "POLICYMANAGEMENT_TCPBROKERBINDADDRESS=tcp://policy-management-backend:61616"
+diff --git a/policy-management-backend/src/main/resources/application.properties b/policy-management-backend/src/main/resources/application.properties
+index d401c71..062c01c 100644
+--- a/policy-management-backend/src/main/resources/application.properties
++++ b/policy-management-backend/src/main/resources/application.properties
+@@ -7,7 +7,7 @@ policyCreatedEvent.queueName=policy-created-event-queue
+ apikey.header=Authorization
+ # API keys should not be hardcoded in a real application but injected by the
+ # container or managed in a data store. We provide it here for convenience:
+-apikey.value=999ab497f8ec1052
++apikey.value=${POLICY_MANAGEMENT_API_KEY}
+ 
+ spring.application.name = policy-management-backend
+ 
+diff --git a/policy-management-backend/src/test/resources/application-test.properties b/policy-management-backend/src/test/resources/application-test.properties
+index 214309e..0440f62 100644
+--- a/policy-management-backend/src/test/resources/application-test.properties
++++ b/policy-management-backend/src/test/resources/application-test.properties
+@@ -1,3 +1,4 @@
+ # Test-only values for the placeholders of application.properties; the real
+ # values come from the environment, never from the repository.
+ spring.datasource.password = test-only
++apikey.value = test-only-key
+diff --git a/scripts/generate-secrets.sh b/scripts/generate-secrets.sh
+index 1fb86af..51b0bed 100755
+--- a/scripts/generate-secrets.sh
++++ b/scripts/generate-secrets.sh
+@@ -14,8 +14,12 @@ random() { LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 32; }
+     while IFS= read -r line; do
+         case "$line" in
+             ''|'#'*) continue ;;
++            CUSTOMER_CORE_API_KEYS=*) continue ;;
+             *=*) echo "${line%%=*}=$(random)" ;;
+         esac
+     done < .env.example
+ } > .env
++# The Customer Core accepts exactly the keys its callers send.
++callers="$(grep -E '^[A-Z_]+_API_KEY=' .env | cut -d= -f2 | paste -sd ';' -)"
++echo "CUSTOMER_CORE_API_KEYS=$callers" >> .env
+ echo "wrote .env with $(grep -c = .env) secret(s)"
