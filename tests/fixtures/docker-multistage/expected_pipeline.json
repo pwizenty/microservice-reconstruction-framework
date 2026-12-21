@@ -63,6 +63,29 @@
           }
         },
         {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "published",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "unclassified",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "PublishedPort",
+          "values": {
+            "containerPort": "8110",
+            "exposure": "published",
+            "publishedPort": "8110",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
           "name": "ServiceProperties",
           "values": {
             "serverPort": "8110",
@@ -89,6 +112,29 @@
           "name": "ComposeService",
           "values": {
             "Name": "report-service"
+          }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "published",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "unclassified",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "PublishedPort",
+          "values": {
+            "containerPort": "8120",
+            "exposure": "published",
+            "publishedPort": "8120",
+            "valueSource": "src/docker-compose.yml"
           }
         },
         {

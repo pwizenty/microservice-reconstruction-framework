@@ -16,6 +16,11 @@ import yaml
 from mrf.modules.operation import DeployedService, NodeType, OperationNode
 from mrf.modules.service import Microservice
 from mrf.plugins.common.common_plugin import Data
+from mrf.plugins.operation.docker.exposure import (
+    exposure_data,
+    read_exposure,
+    role_of,
+)
 from mrf.plugins.reconstruction_plugin import Plugin
 from mrf.plugins.service.communication.configuration import (
     ServiceConfiguration,
@@ -167,6 +172,13 @@ class DockerPlugin(Plugin):
                 )
                 continue
             self.defining_files[node.name] = compose_file.path
+            node.data.extend(
+                exposure_data(
+                    read_exposure(service),
+                    role_of(service_name, service),
+                    compose_file.path,
+                )
+            )
             directory = self.__build_directory(compose_directory, service)
             if directory is not None:
                 self.build_directories[node.name] = directory

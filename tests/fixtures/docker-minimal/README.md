@@ -30,6 +30,11 @@ Reconstructed from it:
   configuration of its service as meta-data:
   `springApplicationName` and `serverPort`.
 
+Every node also carries the exposure facts of smell §3.2 (`NodeExposure`,
+`NodeRole`, `PublishedPort`): `Eureka` and `CustomerCoreContainer` publish a
+port, `Proxy` publishes none and is `internal`; the roles are `registry`,
+`unclassified` and `reverseProxy`. The fixture `exposure` covers the shapes.
+
 The configuration also sets `spring.datasource.url`, which is **not** reported:
 only the properties a LEMMA technology model declares are, and they are
 reported under the name it declares them with rather than under their Spring

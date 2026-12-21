@@ -88,6 +88,20 @@
           }
         },
         {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "internal",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "unclassified",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
           "name": "ServiceProperties",
           "values": {
             "serverPort": "8081",
@@ -153,6 +167,20 @@
           }
         },
         {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "internal",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "unclassified",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
           "name": "ServiceProperties",
           "values": {
             "serverPort": "8082",
@@ -200,6 +228,20 @@
           "name": "ComposeService",
           "values": {
             "Name": "store"
+          }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "internal",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "unclassified",
+            "valueSource": "src/docker-compose.yml"
           }
         },
         {

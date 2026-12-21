@@ -1,0 +1,353 @@
+{
+  "contexts": [],
+  "microservices": [],
+  "operation": [
+    {
+      "data": [
+        {
+          "name": "ComposeService",
+          "values": {
+            "Name": "api-gateway"
+          }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "published",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "gateway",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "PublishedPort",
+          "values": {
+            "containerPort": "80",
+            "exposure": "published",
+            "publishedPort": "80",
+            "valueSource": "src/docker-compose.yml"
+          }
+        }
+      ],
+      "depends_on": [
+        "BackendContainer"
+      ],
+      "deployed_services": [],
+      "name": "ApiGateway",
+      "node_type": "INFRASTRUCTURE",
+      "operation_environment": null,
+      "origin_file": "src/docker-compose.yml",
+      "qualified_name": "ApiGateway"
+    },
+    {
+      "data": [
+        {
+          "name": "ComposeService",
+          "values": {
+            "Name": "backend"
+          }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "published",
+            "networks": "internal",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "unclassified",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "PublishedPort",
+          "values": {
+            "containerPort": "8080",
+            "exposure": "published",
+            "publishedPort": "8080",
+            "valueSource": "src/docker-compose.yml"
+          }
+        }
+      ],
+      "depends_on": [],
+      "deployed_services": [],
+      "name": "BackendContainer",
+      "node_type": "CONTAINER",
+      "operation_environment": null,
+      "origin_file": "src/docker-compose.yml",
+      "qualified_name": "BackendContainer"
+    },
+    {
+      "data": [
+        {
+          "name": "ComposeService",
+          "values": {
+            "Name": "local-only"
+          }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "published",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "unclassified",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "PublishedPort",
+          "values": {
+            "bindAddress": "127.0.0.1",
+            "containerPort": "8090",
+            "exposure": "published",
+            "publishedPort": "8090",
+            "valueSource": "src/docker-compose.yml"
+          }
+        }
+      ],
+      "depends_on": [],
+      "deployed_services": [],
+      "name": "LocalOnlyContainer",
+      "node_type": "CONTAINER",
+      "operation_environment": null,
+      "origin_file": "src/docker-compose.yml",
+      "qualified_name": "LocalOnlyContainer"
+    },
+    {
+      "data": [
+        {
+          "name": "ComposeService",
+          "values": {
+            "Name": "worker"
+          }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "internal",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "unclassified",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "PublishedPort",
+          "values": {
+            "containerPort": "8100",
+            "exposure": "internal",
+            "valueSource": "src/docker-compose.yml"
+          }
+        }
+      ],
+      "depends_on": [],
+      "deployed_services": [],
+      "name": "WorkerContainer",
+      "node_type": "CONTAINER",
+      "operation_environment": null,
+      "origin_file": "src/docker-compose.yml",
+      "qualified_name": "WorkerContainer"
+    },
+    {
+      "data": [
+        {
+          "name": "ComposeService",
+          "values": {
+            "Name": "plain"
+          }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "internal",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "unclassified",
+            "valueSource": "src/docker-compose.yml"
+          }
+        }
+      ],
+      "depends_on": [],
+      "deployed_services": [],
+      "name": "PlainContainer",
+      "node_type": "CONTAINER",
+      "operation_environment": null,
+      "origin_file": "src/docker-compose.yml",
+      "qualified_name": "PlainContainer"
+    },
+    {
+      "data": [
+        {
+          "name": "ComposeService",
+          "values": {
+            "Name": "host-net"
+          }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "unresolved",
+            "networkMode": "host",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "unclassified",
+            "valueSource": "src/docker-compose.yml"
+          }
+        }
+      ],
+      "depends_on": [],
+      "deployed_services": [],
+      "name": "HostNetContainer",
+      "node_type": "CONTAINER",
+      "operation_environment": null,
+      "origin_file": "src/docker-compose.yml",
+      "qualified_name": "HostNetContainer"
+    },
+    {
+      "data": [
+        {
+          "name": "ComposeService",
+          "values": {
+            "Name": "broker"
+          }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "published",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "broker",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "PublishedPort",
+          "values": {
+            "bindAddress": "0.0.0.0",
+            "containerPort": "5672",
+            "exposure": "published",
+            "protocol": "tcp",
+            "publishedPort": "5672",
+            "valueSource": "src/docker-compose.yml"
+          }
+        }
+      ],
+      "depends_on": [],
+      "deployed_services": [],
+      "name": "BrokerContainer",
+      "node_type": "CONTAINER",
+      "operation_environment": null,
+      "origin_file": "src/docker-compose.yml",
+      "qualified_name": "BrokerContainer"
+    },
+    {
+      "data": [
+        {
+          "name": "ComposeService",
+          "values": {
+            "Name": "shop-frontend"
+          }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "published",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "frontend",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "PublishedPort",
+          "values": {
+            "containerPort": "80",
+            "exposure": "published",
+            "publishedPort": "3000",
+            "valueSource": "src/docker-compose.yml"
+          }
+        }
+      ],
+      "depends_on": [],
+      "deployed_services": [],
+      "name": "ShopFrontendContainer",
+      "node_type": "CONTAINER",
+      "operation_environment": null,
+      "origin_file": "src/docker-compose.yml",
+      "qualified_name": "ShopFrontendContainer"
+    },
+    {
+      "data": [
+        {
+          "name": "ComposeService",
+          "values": {
+            "Name": "odd"
+          }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "unresolved",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "unclassified",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "PublishedPort",
+          "values": {
+            "containerPort": "eighty",
+            "exposure": "unresolved",
+            "valueSource": "src/docker-compose.yml"
+          }
+        }
+      ],
+      "depends_on": [],
+      "deployed_services": [],
+      "name": "OddContainer",
+      "node_type": "CONTAINER",
+      "operation_environment": null,
+      "origin_file": "src/docker-compose.yml",
+      "qualified_name": "OddContainer"
+    }
+  ]
+}

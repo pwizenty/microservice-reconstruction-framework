@@ -20,5 +20,8 @@ and last agree. Lakeside Mutual's were effectively the same until its base
 image was withdrawn from Docker Hub and the build and runtime stages stopped
 being identical, which is what exposed the defect.
 
+Both containers also carry the exposure facts of smell §3.2: each publishes
+its port to every interface, role `unclassified`. See the fixture `exposure`.
+
 Origin: hand-written for this test, modelled on `docker-minimal`. No upstream
 licence applies.

@@ -1,0 +1,466 @@
+diff --git a/README.md b/README.md
+index ea91460..eb99366 100644
+--- a/README.md
++++ b/README.md
+@@ -80,6 +80,19 @@ consult the README of the corresponding component:
+ 
+ All projects come with Dockerfiles that can be used to run the services as Docker containers. The [docker-compose.yml](./docker-compose.yml) builds and starts all applications in a single command. See the [docker-compose.yml](./docker-compose.yml) for more information. Note that building the images takes some time (without caches, our most recent build took 6 minutes on a development machine).
+ 
++In the Docker Compose deployment, the backend services are not published on the host. They are reached through an API gateway (an NGINX reverse proxy, see [gateway/nginx.conf](./gateway/nginx.conf)) on [http://localhost:8000](http://localhost:8000), one path prefix per backend:
++
++| Route | Backend |
++|---|---|
++| `http://localhost:8000/customer-core/` | Customer Core |
++| `http://localhost:8000/customer-management/` | Customer Management backend |
++| `http://localhost:8000/policy-management/` | Policy Management backend |
++| `http://localhost:8000/customer-self-service/` | Customer Self-Service backend |
++| `http://localhost:8000/spring-boot-admin/` | Spring Boot Admin |
++| gRPC `localhost:8000`, service `riskmanagement.RiskManagement` | Risk Management server |
++
++For example, the Customer Core's `/customers` resource is available at `http://localhost:8000/customer-core/customers`. The frontends keep their own ports (3000, 3010, 3020) and call the backends through these routes. The ports in the table above apply when the applications are started individually or with the `run_all_applications` scripts.
++
+ ## Data Stores
+ 
+ Each backend service has its own data store. The Spring-JPA based applications all use the H2 relational database. By default, all data will be lost during restarts, please see the individual README files to enable durable persistency. The backend services also contain the H2 Console to browse the database. It can be found at `/console`. For example, for the Customer Core, the address is [http://localhost:8110/console](http://localhost:8110/console).
+diff --git a/REFACTORING-NOTES.md b/REFACTORING-NOTES.md
+new file mode 100644
+index 0000000..06722f4
+--- /dev/null
++++ b/REFACTORING-NOTES.md
+@@ -0,0 +1,132 @@
++# Refactoring notes: Publicly accessible microservices → Add an API Gateway
++
++Security smell §3.2 of Ponce et al. (2022), raised for the published ports of
++`CustomerCoreContainer` and carrying every reachable node of the Compose
++deployment. Refactoring applied: **Add an API Gateway**. The deployment now has
++exactly one backend-facing entry point, an NGINX reverse proxy, and every
++backend is reachable from outside only through it.
++
++## What changed
++
++| File | Change |
++|---|---|
++| `docker-compose.yml` | New service `gateway` (image `nginx:stable-alpine`, the only new published port `8000:80`). Every reported node's `ports:` replaced by `expose:`. Frontend `REACT_APP_*` / `VUE_APP_*` variables point at the gateway's routes. Backends get `SERVER_FORWARD_HEADERS_STRATEGY=framework`; Spring Boot Admin gets `SPRING_BOOT_ADMIN_CONTEXT_PATH=/spring-boot-admin` and its clients register at `http://spring-boot-admin:9000/spring-boot-admin`. Header comment updated. |
++| `gateway/nginx.conf` | New. One `location` per backend the outside reaches, upstream by Compose service name, prefix stripped; WebSocket upgrade headers for SockJS/STOMP; `X-Forwarded-*` incl. `X-Forwarded-Prefix`; one `grpc_pass` location for the Risk Management gRPC service; cleartext HTTP/2 enabled on the single listener for it. |
++| `risk-management-client/config.json` | gRPC port `50051` → `8000` (the gateway). |
++| `risk-management-client/README.md` | Documents the default (gateway) and how to point the client at a directly started server. |
++| `README.md` | Docker section documents the gateway and its routes. |
++
++Not touched: Java and JavaScript sources, tests, Dockerfiles, Kubernetes
++manifests, `customer-core/nginx-loadbalancing/docker-compose.yml` (a
++demonstration deployment of Customer Core alone; its `proxy` is a reverse proxy
++and its `app` is already `expose:` only), the frontends' `.env` files (defaults
++for `npm start` without Docker), the backends' `application.properties`
++(defaults for `mvn spring-boot:run` without Docker). The services' own
++authorization, credentials and transport are out of scope and unchanged.
++
++## Nodes unpublished and where each is reached now
++
++All six reported nodes go behind the gateway; the request named none as to
++stay reachable from the host, so none is bound to `127.0.0.1`.
++
++| Node | Was | Now | Reached from the host via |
++|---|---|---|---|
++| CustomerCoreContainer (`customer-core`) | `8110:8110` | `expose: 8110` | `http://localhost:8000/customer-core/` |
++| CustomerManagementBackendContainer (`customer-management-backend`) | `8100:8100` | `expose: 8100` | `http://localhost:8000/customer-management/` (incl. SockJS/STOMP at `/customer-management/ws`) |
++| PolicyManagementBackendContainer (`policy-management-backend`) | `8090:8090`, `61613:61613`, `61616:61616` | `expose: 8090, 61613, 61616` | HTTP: `http://localhost:8000/policy-management/`. The ActiveMQ connectors (STOMP 61613, OpenWire 61616) are not routed: their only consumers, `risk-management-server` and `customer-self-service-backend`, are inside the Compose network and reach the broker by service name (`ACTIVEMQ_HOST=policy-management-backend`, `tcp://policy-management-backend:61616`). No client outside the deployment used them. |
++| CustomerSelfServiceBackendContainer (`customer-self-service-backend`) | `8080:8080` | `expose: 8080` | `http://localhost:8000/customer-self-service/` |
++| RiskManagementServerContainer (`risk-management-server`) | `50051:50051` | `expose: 50051` | gRPC through the gateway: `localhost:8000`, path `/riskmanagement.RiskManagement/*` (`grpc_pass` on the same listener, cleartext HTTP/2). Client outside the deployment: `risk-management-client`, whose `config.json` now points at port 8000. |
++| SpringBootAdmin (`spring-boot-admin`) | `9000:9000` | `expose: 9000` | `http://localhost:8000/spring-boot-admin/` (the admin server itself serves under this context path, so the gateway passes the path through unchanged) |
++
++## Routes the gateway declares
++
++Probe each from the host with `curl -i`; the answer must be the service's own.
++
++| Route | Backend | Expected answer at the bare prefix |
++|---|---|---|
++| `http://localhost:8000/customer-core/` | `customer-core:8110` | Spring's response for `/` (the service requires an API key: `401`, or Spring's JSON error body). Example resource: `http://localhost:8000/customer-core/customers?limit=1` with header `Authorization: Bearer b318ad736c6c844b` → customer JSON. |
++| `http://localhost:8000/customer-management/` | `customer-management-backend:8100` | Spring's JSON error body for `/`. Example resource: `http://localhost:8000/customer-management/customers?limit=1` → customer JSON (no auth). |
++| `http://localhost:8000/policy-management/` | `policy-management-backend:8090` | Spring's response for `/`. Example resource: `http://localhost:8000/policy-management/policies` with header `Authorization: Bearer 999ab497f8ec1052` → policy JSON. |
++| `http://localhost:8000/customer-self-service/` | `customer-self-service-backend:8080` | Spring's response for `/`. Example resource: `http://localhost:8000/customer-self-service/cities/8640` with header `Authorization: Bearer b318ad736c6c844b` → city JSON. |
++| `http://localhost:8000/spring-boot-admin/` | `spring-boot-admin:9000` | Spring Boot Admin's UI (HTML, `200`). |
++| `http://localhost:8000/` | gateway itself | plain-text route listing (`200`). |
++
++gRPC (not an HTTP route): from `risk-management-client`, `./riskmanager run /tmp/report.csv`
++→ the gateway forwards `riskmanagement.RiskManagement/Trigger` to
++`risk-management-server:50051`.
++
++## Nodes kept published on the host, and why the request allows it
++
++| Node | Port | Why |
++|---|---|---|
++| `gateway` (new) | `8000:80` | The entry point; role `gateway` from service and image name. |
++| `customer-self-service-frontend` | `3000:80` | Role `frontend`: what a browser loads, reachable from outside by design. Its calls to the backends now go through the gateway (`REACT_APP_*` = `http://localhost:8000/<prefix>`). |
++| `policy-management-frontend` | `3010:80` | Role `frontend`, as above (`VUE_APP_POLICY_MANAGEMENT_BACKEND` = `http://localhost:8000/policy-management`). |
++| `customer-management-frontend` | `3020:80` | Role `frontend`, as above. `REACT_APP_POLICY_MANAGEMENT_FRONTEND` stays `http://localhost:3010`: it is a link to the other frontend, not a backend. |
++
++The frontends were left published rather than moved behind the gateway, as the
++skill's `frontends.md` recommends: putting single-page applications under a
++prefix is a second change the request did not ask for and silently breaks their
++routing. Their base URLs are injected at container start by `react-env`
++(`entrypoint.sh` writes `__ENV.js`), so the Compose `environment` change is
++sufficient and no frontend rebuild with different build arguments is needed;
++`docker compose up --build` still rebuilds the images as usual.
++
++## Design decisions
++
++- **One listener, routes by path.** The gateway publishes port 8000 only. No
++  backend port is forwarded one-to-one.
++- **HATEOAS links keep working.** The backends build absolute links
++  (pagination `_links.next/prev` used by the Policy Management frontend, the
++  `address.change` link used by the Customer Self-Service frontend). The
++  gateway sends `X-Forwarded-Host/Proto/Prefix`, and the backends run with
++  `server.forward-headers-strategy=framework` (set via the Compose environment
++  only, so local runs and tests are untouched). Spring's `ForwardedHeaderFilter`
++  then produces links such as `http://localhost:8000/policy-management/customers?…`.
++- **Spring Boot Admin under a context path** instead of a prefix strip, because
++  its UI uses absolute asset and API paths. Context path and the clients'
++  registration URL are both Compose environment variables.
++- **gRPC through the gateway** rather than left internal, because the Risk
++  Management client is a consumer outside the deployment. `http2 on;` on the
++  cleartext listener lets nginx (≥ 1.25.1, which `nginx:stable-alpine` is)
++  detect the HTTP/2 preface per connection, so HTTP/1.1 clients are unaffected.
++- **Broker connectors stay internal** (see table above).
++- **`nginx.conf` header handling.** All `proxy_set_header` directives sit at
++  `server` level and none inside a `location`, because nginx does not merge
++  them; the per-route prefix goes through a variable each location `set`s.
++- **Rate limiting.** The Customer Self-Service backend's `RateLimitInterceptor`
++  keys on `getRemoteAddr()`, which behind the gateway is the gateway's address
++  for every client. For the local demo this is one client anyway; for a real
++  deployment the limit belongs in the gateway (`limit_req`) or the interceptor
++  must read `X-Forwarded-For`. Both are outside this smell's scope and left as
++  is.
++
++## Verification
++
++Done in this worktree:
++
++- `mvn test` for all four Spring Boot backends (customer-core,
++  customer-management-backend, policy-management-backend,
++  customer-self-service-backend): 57 tests, 0 failures, 0 errors. Run with the
++  Surefire fork on JDK 21 (`-Djvm=…/microsoft-21.jdk/…/bin/java`); on this
++  machine's default JDK 27 the suites fail before and after the patch because
++  Mockito's Byte Buddy cannot instrument classes on that JDK, which is
++  unrelated to the change. No Java or JavaScript source was modified, so the
++  frontends and the Node services compile as before.
++- `docker-compose.yml` parses; after the change exactly four services carry
++  `ports:` (gateway, three frontends), the six reported services carry
++  `expose:` only, no `network_mode`, no variables in port mappings, no other
++  Compose file in the tree publishes any of them. Node count: 10 before the
++  patch, 11 after (the gateway was added; nothing was removed).
++
++Could not be verified here:
++
++- `docker compose up --build`, the host-side probes of the routes above, the
++  refused connections on the old ports, the SockJS chat/notifications through
++  `/customer-management/ws`, Spring Boot Admin's UI and client registration
++  under the context path, and the gRPC call through the gateway. The sandbox of
++  this session does not permit Docker commands (`docker compose` needs an
++  interactive approval that a non-interactive session cannot give), and no
++  local `nginx` binary is available for `nginx -t`. The configuration was
++  reviewed by hand against the skill's recipe and pitfalls.
++- The frontends' `npm test` suites were not run; their sources are unchanged.
+diff --git a/docker-compose.yml b/docker-compose.yml
+index bd0728a..6f2b350 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -11,30 +11,51 @@
+ # To run the applications:
+ #   docker-compose up
+ #
+-# Note that you might have to adjust the REACT_APP_ and VUE_APP environment
+-# variables pointing to the backend services, depending on your hosting
+-# environment. By default, they point to localhost, which is fine when running 
+-# the services locally. In a cloud deployment, these should be changed to the 
+-# public domainname of the respective backend service.
+-# 
++# The backend services are not published on the host. They are reached
++# through the API gateway (service "gateway", an NGINX reverse proxy on
++# http://localhost:8000) under one path prefix per backend, see
++# gateway/nginx.conf. Only the gateway and the three frontends publish a
++# port. The frontends' REACT_APP_ and VUE_APP_ variables therefore point to
++# the gateway's routes; in a cloud deployment, change them to the public
++# address of the gateway.
++#
+ # To shut down the applications, simply terminate the previous command.
+ #
+ 
+ version: "3"
+ services:
++  gateway:
++    image: nginx:stable-alpine
++    volumes:
++      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
++    depends_on:
++      - spring-boot-admin
++      - customer-core
++      - customer-management-backend
++      - policy-management-backend
++      - customer-self-service-backend
++      - risk-management-server
++    ports:
++      - "8000:80"
++
+   spring-boot-admin:
+     build: spring-boot-admin
+     image: lakesidemutual/spring-boot-admin
+-    ports:
+-      - "9000:9000"
++    environment:
++      # Served under this path so that the gateway can pass
++      # /spring-boot-admin/ through without rewriting.
++      - "SPRING_BOOT_ADMIN_CONTEXT_PATH=/spring-boot-admin"
++    expose:
++      - "9000"
+ 
+   customer-core:
+     build: customer-core
+     image: lakesidemutual/customer-core
+     environment:
+-      - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000"
+-    ports:
+-      - "8110:8110"
++      - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000/spring-boot-admin"
++      - "SERVER_FORWARD_HEADERS_STRATEGY=framework"
++    expose:
++      - "8110"
+ 
+   customer-management-backend:
+     build: customer-management-backend
+@@ -43,9 +64,10 @@ services:
+       - customer-core
+     environment:
+       - "CUSTOMERCORE_BASEURL=http://customer-core:8110"
+-      - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000"
+-    ports:
+-      - "8100:8100"
++      - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000/spring-boot-admin"
++      - "SERVER_FORWARD_HEADERS_STRATEGY=framework"
++    expose:
++      - "8100"
+ 
+   customer-management-frontend:
+     build: customer-management-frontend
+@@ -53,8 +75,8 @@ services:
+     depends_on:
+       - customer-management-backend
+     environment:
+-      - "REACT_APP_CUSTOMER_SELF_SERVICE_BACKEND=http://localhost:8080"
+-      - "REACT_APP_CUSTOMER_MANAGEMENT_BACKEND=http://localhost:8100"
++      - "REACT_APP_CUSTOMER_SELF_SERVICE_BACKEND=http://localhost:8000/customer-self-service"
++      - "REACT_APP_CUSTOMER_MANAGEMENT_BACKEND=http://localhost:8000/customer-management"
+       - "REACT_APP_POLICY_MANAGEMENT_FRONTEND=http://localhost:3010"
+     ports:
+       - "3020:80"
+@@ -66,11 +88,15 @@ services:
+       - customer-core
+     environment:
+       - "CUSTOMERCORE_BASEURL=http://customer-core:8110"
+-      - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000"
+-    ports:
+-      - "8090:8090"
+-      - "61613:61613"
+-      - "61616:61616"
++      - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000/spring-boot-admin"
++      - "SERVER_FORWARD_HEADERS_STRATEGY=framework"
++    expose:
++      - "8090"
++      # ActiveMQ connectors: STOMP for risk-management-server, OpenWire for
++      # customer-self-service-backend. Both consumers are inside the Compose
++      # network and reach the broker by service name.
++      - "61613"
++      - "61616"
+ 
+   policy-management-frontend:
+     build: policy-management-frontend
+@@ -78,7 +104,7 @@ services:
+     depends_on:
+       - policy-management-backend
+     environment:
+-      - "VUE_APP_POLICY_MANAGEMENT_BACKEND=http://localhost:8090"
++      - "VUE_APP_POLICY_MANAGEMENT_BACKEND=http://localhost:8000/policy-management"
+     ports:
+       - "3010:80"
+ 
+@@ -91,9 +117,10 @@ services:
+     environment:
+       - "CUSTOMERCORE_BASEURL=http://customer-core:8110"
+       - "POLICYMANAGEMENT_TCPBROKERBINDADDRESS=tcp://policy-management-backend:61616"
+-      - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000"
+-    ports:
+-      - "8080:8080"
++      - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000/spring-boot-admin"
++      - "SERVER_FORWARD_HEADERS_STRATEGY=framework"
++    expose:
++      - "8080"
+ 
+   customer-self-service-frontend:
+     build: customer-self-service-frontend
+@@ -103,12 +130,12 @@ services:
+       - customer-management-backend
+       - policy-management-backend
+     environment:
+-      - "REACT_APP_CUSTOMER_SELF_SERVICE_BACKEND=http://localhost:8080"
+-      - "REACT_APP_POLICY_MANAGEMENT_BACKEND=http://localhost:8090"
+-      - "REACT_APP_CUSTOMER_MANAGEMENT_BACKEND=http://localhost:8100"
++      - "REACT_APP_CUSTOMER_SELF_SERVICE_BACKEND=http://localhost:8000/customer-self-service"
++      - "REACT_APP_POLICY_MANAGEMENT_BACKEND=http://localhost:8000/policy-management"
++      - "REACT_APP_CUSTOMER_MANAGEMENT_BACKEND=http://localhost:8000/customer-management"
+     ports:
+       - "3000:80"
+-      
++
+   risk-management-server:
+     build: risk-management-server
+     image: lakesidemutual/risk-management-server
+@@ -117,5 +144,7 @@ services:
+     environment:
+       - "ACTIVEMQ_HOST=policy-management-backend"
+       - "ACTIVEMQ_PORT=61613"
+-    ports:
+-      - "50051:50051"
++    # gRPC, reached from the host through the gateway's
++    # /riskmanagement.RiskManagement/ route.
++    expose:
++      - "50051"
+diff --git a/gateway/nginx.conf b/gateway/nginx.conf
+new file mode 100644
+index 0000000..2327a33
+--- /dev/null
++++ b/gateway/nginx.conf
+@@ -0,0 +1,111 @@
++# API gateway of the Lakeside Mutual Compose deployment.
++#
++# This is the only backend-facing entry point published on the host
++# (docker-compose.yml publishes it as 8000:80). Every backend is reached
++# through a path prefix here and is no longer published itself; the
++# frontends keep their own published ports and call the backends through
++# these routes (see their REACT_APP_* / VUE_APP_* variables in
++# docker-compose.yml).
++#
++# Routes, as seen from the host:
++#   http://localhost:8000/customer-core/           -> customer-core:8110
++#   http://localhost:8000/customer-management/     -> customer-management-backend:8100
++#   http://localhost:8000/policy-management/       -> policy-management-backend:8090
++#   http://localhost:8000/customer-self-service/   -> customer-self-service-backend:8080
++#   http://localhost:8000/spring-boot-admin/       -> spring-boot-admin:9000
++#   grpc  localhost:8000 /riskmanagement.RiskManagement/*  -> risk-management-server:50051
++#
++# The ActiveMQ connectors of policy-management-backend (STOMP 61613,
++# OpenWire 61616) are deliberately not routed: their only consumers
++# (risk-management-server, customer-self-service-backend) are inside the
++# Compose network and reach the broker by service name.
++
++events {}
++
++http {
++    # SockJS/STOMP (/ws of customer-management-backend) and Spring Boot
++    # Admin's event stream need HTTP/1.1 connection upgrades.
++    map $http_upgrade $connection_upgrade {
++        default upgrade;
++        ''      close;
++    }
++
++    server {
++        listen 80;
++        # Cleartext HTTP/2 (h2c) for the gRPC route. nginx detects the
++        # HTTP/2 preface per connection; plain HTTP/1.1 clients (browsers,
++        # curl) are served as before on the same port.
++        http2  on;
++
++        # Headers for every proxied HTTP route. nginx does not merge
++        # proxy_set_header between server and location, so none is repeated
++        # in a location; the per-route prefix is handed over through the
++        # $forwarded_prefix variable each location sets. Together with
++        # SERVER_FORWARD_HEADERS_STRATEGY=framework on the backends, the
++        # X-Forwarded-* headers make the backends build their HATEOAS links
++        # (pagination, address change) with the gateway's host and prefix.
++        set $forwarded_prefix "";
++        proxy_http_version 1.1;
++        proxy_set_header Host               $http_host;
++        proxy_set_header X-Real-IP          $remote_addr;
++        proxy_set_header X-Forwarded-For    $proxy_add_x_forwarded_for;
++        proxy_set_header X-Forwarded-Proto  $scheme;
++        proxy_set_header X-Forwarded-Host   $http_host;
++        proxy_set_header X-Forwarded-Prefix $forwarded_prefix;
++        proxy_set_header Upgrade            $http_upgrade;
++        proxy_set_header Connection         $connection_upgrade;
++        # WebSocket and server-sent-event connections stay open for long.
++        proxy_read_timeout 3600s;
++        proxy_send_timeout 3600s;
++
++        location = / {
++            default_type text/plain;
++            return 200 "Lakeside Mutual API gateway\n\nRoutes:\n  /customer-core/\n  /customer-management/\n  /policy-management/\n  /customer-self-service/\n  /spring-boot-admin/\n  gRPC: /riskmanagement.RiskManagement/\n";
++        }
++
++        # The trailing slash on location and proxy_pass strips the prefix:
++        # /customer-core/customers reaches the backend as /customers.
++        location /customer-core/ {
++            set $forwarded_prefix /customer-core;
++            proxy_pass http://customer-core:8110/;
++        }
++
++        location /customer-management/ {
++            set $forwarded_prefix /customer-management;
++            proxy_pass http://customer-management-backend:8100/;
++        }
++
++        location /policy-management/ {
++            set $forwarded_prefix /policy-management;
++            proxy_pass http://policy-management-backend:8090/;
++        }
++
++        location /customer-self-service/ {
++            set $forwarded_prefix /customer-self-service;
++            proxy_pass http://customer-self-service-backend:8080/;
++        }
++
++        # Spring Boot Admin serves itself under this context path
++        # (SPRING_BOOT_ADMIN_CONTEXT_PATH in docker-compose.yml), so the
++        # path is passed through unchanged and no prefix is forwarded.
++        location /spring-boot-admin/ {
++            proxy_pass http://spring-boot-admin:9000;
++            # The UI subscribes to a text/event-stream; do not buffer it.
++            proxy_buffering off;
++        }
++
++        location = /spring-boot-admin {
++            return 301 /spring-boot-admin/;
++        }
++
++        # gRPC: the Risk Management client (a CLI outside the deployment)
++        # calls riskmanagement.RiskManagement/Trigger, a server-streaming
++        # RPC. gRPC paths are /<package>.<Service>/<Method>, so the route
++        # is the service's full name and nothing is stripped.
++        location /riskmanagement.RiskManagement/ {
++            grpc_pass grpc://risk-management-server:50051;
++            grpc_read_timeout 3600s;
++            grpc_send_timeout 3600s;
++        }
++    }
++}
+diff --git a/risk-management-client/README.md b/risk-management-client/README.md
+index 1148d95..74e9a82 100644
+--- a/risk-management-client/README.md
++++ b/risk-management-client/README.md
+@@ -21,4 +21,6 @@ Now you are ready to launch the Risk Management client.
+ 
+ The Risk Management client will connect to the [gRPC](https://grpc.io/) service provided by the Risk Management server. Therefore, you should make sure that the Risk Management server is running before you start using the Risk Management client. Then,  in the `risk-management-client` directory, you can download a customer data report by running `./riskmanager run /tmp/report.csv` (on Windows, use the `riskmanager.bat` file instead: `.\riskmanager.bat run \Temp\report.csv`).
+ 
++The address of the server is configured in `config.json`. By default it points to the API gateway of the Docker Compose deployment (`localhost:8000`), which forwards the gRPC calls to the Risk Management server. When the server is started directly with `npm start` instead, it listens on port 50051; either change the port in `config.json` or pass it on the command line: `./riskmanager run --gRPC:port=50051 /tmp/report.csv`.
++
+ **Warning:** Note that the customer data report only includes data about customers that have at least one insurance policy. Also, when the address of a customer changes, this update is only reflected in the customer data report once one of the customer's policies has changed or a new policy has been added.
+\ No newline at end of file
+diff --git a/risk-management-client/config.json b/risk-management-client/config.json
+index 293e72e..e253f53 100644
+--- a/risk-management-client/config.json
++++ b/risk-management-client/config.json
+@@ -1,6 +1,6 @@
+ {
+   "gRPC": {
+     "host": "localhost",
+-    "port": 50051
++    "port": 8000
+   }
+ }

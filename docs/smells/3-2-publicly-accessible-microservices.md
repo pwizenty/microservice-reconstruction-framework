@@ -4,6 +4,31 @@ The one smell where **the operation model is the primary input** rather than the
 service models. Everything else in this folder is read from a service's own
 sources; this is read from how the system is deployed.
 
+**Status 2026-12-21: done, measured end to end.** Two generated proposals
+on Lakeside Mutual, 6 nodes reachable from outside → 0 each; the first
+REPAIR COMPLETE on the gates as built and broken on every route, the probe
+strengthened to every declared route, the second REPAIR COMPLETE on the
+stronger probe and a live probe (`../../validation/2026-12-17-public-exposure/`).
+Before that, 2026-12-16: **the MRF half (§4) is built**, measured and documented
+in `../exposure.md`. Three things differ from the plan as written: a
+`NodeExposure` summary per node joins `PublishedPort`, so a node with no
+mapping says *internal* rather than nothing; `bindAddress` is absent where
+the file writes none rather than `0.0.0.0`; and `role` gains `configuration`,
+`broker` and `frontend`. §5's open question is answered: `deployment_base.technology`
+already declares `operation aspects` for containers and infrastructure
+(`ConfiguredCredential`, §3.6), so the facts need a declaration and no new
+mechanism. **The LEMMA half (§5, §6) and the resolution path (§9) are
+built** on LEMMA's `feat/public-exposure`: the three aspects in
+`deployment_base.technology`, `PubliclyAccessibleDetector` and the editor's
+`PubliclyAccessibleValidator` deciding through one `ExposureVerdict`, the
+quickfix with its *which nodes stay reachable from the host* dialog, the
+skill `resolve-publicly-accessible-microservices`, and in
+`verify-refactoring.sh` two checks (`onhost`, `nodes`) and two probes from
+the host. One request carries the whole deployment, because the
+refactoring is one change. Measured on Lakeside Mutual: **6 nodes reachable
+from outside** - the five backends and the admin server - 1 reachable by
+design, 1 internal, 0 not decidable (`../exposure.md` §4).
+
 ## 1. The smell
 
 Ponce et al. §3.2: a microservice that should only be reachable from inside the

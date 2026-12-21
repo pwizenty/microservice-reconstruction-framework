@@ -29,6 +29,10 @@ the whole smell, so each of the three forms gets a service.
 | `store` | `server.ssl.key-store-password` as `keyStore`, and a password with no value at all as `empty` - which is neither a finding nor clean |
 | `store`'s `application-test.properties` | the same property under a profile, as a second fact carrying `profile = test` |
 
+Each container also carries `NodeExposure` (`internal`: no service here
+publishes a port) and `NodeRole` (`unclassified`), the facts of smell §3.2.
+See the fixture `exposure`.
+
 ## What it asserts by absence
 
 No value appears anywhere in `expected_pipeline.json`. Not `sa`, not
