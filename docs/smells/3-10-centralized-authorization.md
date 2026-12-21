@@ -1,5 +1,25 @@
 # Plan: §3.10 Centralized authorization
 
+**Status 2026-12-21: built, detection and resolution path; no measured
+proposal - and the plan below misread the smell.** It took §3.10 to be the
+*decision* taken in one place and proposed counting services that ask an
+authority. The paper's own words, checked against them and against OWASP's
+microservices guidance: *"the application only handles authorization
+centrally, typically at the edge, while it does not enact any fine-grained
+authorization control at the microservices-level"*. The smell is
+enforcement at the edge alone with the services trusting the gateway; a
+central issuer is part of the cure. What was built follows the paper
+(`../centralized-authorization.md`): an `EdgeAuthorization` fact on each
+gateway or reverse proxy, read from its configuration, beside §3.8's
+`RequestAuthentication`; `enforcement` and `authorityProperty` on that fact
+as information; in LEMMA one rule over both models with the cause
+`authorization:system`, a warning on the edge node, a quickfix, the skill
+`resolve-centralized-authorization`, three checks and a probe past the
+edge. Lakeside Mutual has no edge that enforces, so the smell is not there
+to find and the resolution path is tested on the fixtures; a measured
+proposal waits for the runnable fixture system the backlog lists. §§4-6 and
+§9 below are the superseded design, kept as the plan was written.
+
 **Rides on §3.1's facts.** It needs one additional fact and a counting rule, and
 it is the only smell in this folder whose subject is the *system* rather than a
 service or a channel.

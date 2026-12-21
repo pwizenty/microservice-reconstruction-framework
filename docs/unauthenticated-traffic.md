@@ -64,6 +64,7 @@ count as checks too: `httpBasic`, `oauth2ResourceServer`, `x509`,
 | `keySetProperty` | the property holding the accepted set, **by name only** | the first other placeholder that §3.6's `is_credential` accepts |
 | `scope` | `allRequests` · `pathPattern` · `unresolved` | whether the chain is limited by `securityMatcher` or one of the matcher-restriction calls |
 | `pattern` | the paths, comma-separated | where `scope = pathPattern` |
+| `enforcement`, `authorityProperty` | where the check decides and whom it asks | §3.10's keys, `centralized-authorization.md` |
 | `valueSource` | the configuration class | |
 
 **`mechanism = none` is the fact the plan did not have.** A configuration
