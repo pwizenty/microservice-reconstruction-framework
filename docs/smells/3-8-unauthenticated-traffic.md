@@ -1,7 +1,14 @@
 # Plan: §3.8 Unauthenticated traffic
 
-**Status 2026-12-21: the MRF half (§4) is built**, measured and documented
-in `../unauthenticated-traffic.md`. Three things differ from the plan as
+**Status 2026-12-21: done, measured end to end.** Two generated proposals
+on Lakeside Mutual for `authentication:PolicyManagement`, 3 services
+accepting unauthenticated requests → 2 each, §3.1's open operations 18 → 6
+on the way with no new §3.6 finding; the first REPAIR COMPLETE on a probe
+that only asked for refusal, the probe given its second direction, the
+second REPAIR COMPLETE on both (`../../validation/2026-12-21-unauthenticated-traffic/`).
+The rule judges a service no other service calls on the request half alone
+(§6 below required both of every service). **The MRF half (§4) is built**,
+measured and documented in `../unauthenticated-traffic.md`. Three things differ from the plan as
 written: a `RequestAuthentication` with `mechanism = none` is emitted for a
 chain that registers no check, so the two unguarded backends are a fact and
 not an absence; the callee fact carries the `filter` class and, where the

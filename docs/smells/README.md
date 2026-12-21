@@ -21,7 +21,7 @@ between.
 | 3.1 | Insufficient access control | [3-1](3-1-insufficient-access-control.md) | **done, 2026-12-16** - detection, quickfix and verified repair on `dev` (MRF #24, LEMMA #30); 18 → 0 on Lakeside Mutual | — |
 | 3.2 | Publicly accessible microservices | [3-2](3-2-publicly-accessible-microservices.md) | **done, 2026-12-21** - detection, quickfix and verified repair on `dev` (MRF #26, LEMMA #31); 6 → 0 on Lakeside Mutual over two generated proposals | — |
 | 3.10 | Centralized authorization | [3-10](3-10-centralized-authorization.md) | half — 3.1's facts exist; *how* a service enforces is missing | medium |
-| 3.8 | Unauthenticated traffic | [3-8](3-8-unauthenticated-traffic.md) | **MRF half built, 2026-12-21** (`../unauthenticated-traffic.md`): `RequestAuthentication` and `CallCredential`; LEMMA half in progress | medium |
+| 3.8 | Unauthenticated traffic | [3-8](3-8-unauthenticated-traffic.md) | **done, 2026-12-21** (`../unauthenticated-traffic.md`, `../../validation/2026-12-21-unauthenticated-traffic/`): facts, aspects, detector, editor warning, quickfix, skill, two checks and a two-direction probe; 3 → 2 on Lakeside Mutual over two generated proposals | — |
 | 3.9 | Multiple user authentication | [3-9](3-9-multiple-user-authentication.md) | no | medium |
 | 3.5 | Non-encrypted data exposure | [3-5](3-5-non-encrypted-data-exposure.md) | no | large |
 | 3.4 | Own crypto code | [3-4](3-4-own-crypto-code.md) | no | large |

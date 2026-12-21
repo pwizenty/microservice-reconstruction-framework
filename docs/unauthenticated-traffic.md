@@ -151,11 +151,40 @@ Or without a database, as `tests/test_request_authentication.py` does for
 the fixture: `reconstruct_pipeline(fixture)["microservices"]` and read each
 service's `data`.
 
-## 4. The LEMMA half
+## 4. The LEMMA half, measured
 
-Built on LEMMA's `feat/unauthenticated-traffic`; what it measured is
-recorded there and, once a proposal has been run, in a validation package
-beside `validation/2026-12-17-public-exposure/`.
+On the models generated from the run above (LEMMA `feat/unauthenticated-traffic`):
+
+```text
+Services accepting unauthenticated requests                     3
+  a request check over an unauthenticated transport             1   CustomerCore: an API key over plaintext, called by three services - the transport half, §3.7's endpoint:CustomerCore
+  called by no other service and checking nothing               2   CustomerManagement, PolicyManagement
+  mutual TLS but no request check                               0
+Services judged authenticated                                   1   CustomerSelfService, a user token on a service no service calls
+Not decidable / no fact                                         0 / 1   RiskManagement, Node
+Callers not sending what the callee demands                     0   the three callers of the Core all send its key
+§3.7 11, §3.6 12, §3.1 18, §3.2 6, unchanged
+```
+
+**The rule departs from the plan in its first column.** The plan required
+both halves of every service. The paper assigns mutual TLS to the traffic
+between microservices and OpenID Connect to the user context, so a service
+no reconstructed microservice calls is judged on the request half alone:
+its clients are browsers and command lines, which hold no client
+certificate. Without that, the two frontend-facing backends would have
+demanded mutual TLS of a browser.
+
+**Two generated proposals**, both from `622632f`, both for
+`authentication:PolicyManagement`, both the system's own API-key filter
+copied into the service with the accepted set from the environment: 3 → 2,
+and §3.1's 18 open operations → 6 on the way, with §3.6 staying at 12 -
+where §3.1's own proposal for the same service had paid with a literal key.
+The first passed every gate under a stack whose accepted set was empty, so
+a filter refusing everyone would have passed too; the probe now sets the
+declared variables to a throwaway key and demands an answer with it. The
+first proposal fails that probe for declaring no variable; the second
+declares them and passes both directions. Records, reports, models, driver
+and what is not established: `../validation/2026-12-21-unauthenticated-traffic/`.
 
 ## 5. Where its view ends
 

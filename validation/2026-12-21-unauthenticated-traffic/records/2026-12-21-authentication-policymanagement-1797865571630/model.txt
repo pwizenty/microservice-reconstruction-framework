@@ -1,0 +1,22 @@
+cause         authentication:PolicyManagement
+label         the request authentication of PolicyManagement
+findings      1
+smell         Unauthenticated traffic
+missingHalf   request (judged from the facts)
+transport     endpoint:PolicyManagement (§3.7's cause for the same service)
+skill         lemma-smell-refactoring:resolve-unauthenticated-traffic (copied verbatim as skill.md)
+target        /Users/phil/Entwicklung/MSA-Examples/lakeside-review/e2e-authentication
+base          622632f7a9a2fb9f70ee48ccc94ee0265c1e6fad
+
+model         claude-fable-5-1
+cli           2.1.345 (Claude Code)
+session       ac603fde-61a3-4b39-ac7e-870953ca55ff
+turns         75
+duration_s    388
+cost_usd      4.544215500000001
+outcome       patch produced
+
+Not verified here. A patch is not evidence that the smell is resolved -
+that needs the verification step: re-reconstruct, re-detect, and confirm
+the finding count fell, the build is green on a clean checkout, and the
+system still starts.
