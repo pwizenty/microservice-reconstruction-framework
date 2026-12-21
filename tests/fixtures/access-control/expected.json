@@ -98,6 +98,15 @@
             "access": "authenticated",
             "valueSource": "src/com/example/guarded/interfaces/configuration/WebSecurityConfiguration.java"
           }
+        },
+        {
+          "name": "RequestAuthentication",
+          "values": {
+            "mechanism": "apiKey",
+            "filter": "ApiKeyFilter",
+            "scope": "allRequests",
+            "valueSource": "src/com/example/guarded/interfaces/configuration/WebSecurityConfiguration.java"
+          }
         }
       ],
       "interfaces": [
@@ -274,6 +283,14 @@
             "access": "unresolved",
             "valueSource": "src/com/example/helper/interfaces/configuration/WebSecurityConfiguration.java"
           }
+        },
+        {
+          "name": "RequestAuthentication",
+          "values": {
+            "mechanism": "none",
+            "scope": "allRequests",
+            "valueSource": "src/com/example/helper/interfaces/configuration/WebSecurityConfiguration.java"
+          }
         }
       ],
       "interfaces": [],
@@ -334,6 +351,14 @@
             "access": "authenticated",
             "valueSource": "src/com/example/legacy/interfaces/configuration/WebSecurityConfiguration.java"
           }
+        },
+        {
+          "name": "RequestAuthentication",
+          "values": {
+            "mechanism": "none",
+            "scope": "allRequests",
+            "valueSource": "src/com/example/legacy/interfaces/configuration/WebSecurityConfiguration.java"
+          }
         }
       ],
       "interfaces": [],
@@ -357,6 +382,14 @@
             "authorization": "none",
             "csrfDisabled": "true",
             "methodSecurity": "true",
+            "valueSource": "src/com/example/open/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "RequestAuthentication",
+          "values": {
+            "mechanism": "none",
+            "scope": "allRequests",
             "valueSource": "src/com/example/open/interfaces/configuration/WebSecurityConfiguration.java"
           }
         }

@@ -35,6 +35,7 @@ So the list below reads as the remainder rather than as the whole picture.
 | Channel inventory, by hand | `channel-inventory-lakeside-mutual.md`: every communication path of Lakeside Mutual at `622632f`, enumerated from the sources without consulting the reconstruction. Fourteen in scope, ten carried by the models, and the four that are not are all the monitoring channels |
 | **Hardcoded secrets, §3.6, end to end** | the second smell resolved the whole way, 2026-12-16 (MRF #22, LEMMA #28): `ConfiguredCredential` facts on the operation node - never the value - the aspect, the detector and the editor warning deciding through one `CredentialVerdict`, a quickfix that asks which store to move and where the values should rest, the skill `resolve-hardcoded-secrets` with seven recipes, and a fifth verification gate that greps the patch for the baseline's literals. Measured on Lakeside Mutual: 12 credentials on 5 nodes over 3 causes, and a generated run of all three causes, 12 → 7 → 2 → 0, every patch REPAIR COMPLETE. `hardcoded-secrets.md`, `hardcoded-secrets-protocol.md` |
 | **Insufficient access control, §3.1, end to end** | the third smell resolved the whole way, 2026-12-16 (MRF #24, LEMMA #30): the Spring filter chain read by name into `SecurityFilterChain` and `AccessRule` facts, `declaredOpen` for a whitelisted pattern, `@Secured` and `@RolesAllowed` joining `@PreAuthorize` under one aspect; detector and editor warning deciding per operation through one `AccessVerdict` with Ant-style path matching, an unmatched operation undecided because Spring 5 and 6 disagree; a quickfix that asks which operations stay open, the skill `resolve-insufficient-access-control`, and two gates (`whitelist`, `readable`). Measured on Lakeside Mutual: 18 operations anyone may invoke on 2 services, 15 guarded, 4 open on purpose; two generated proposals, 18 → 6 → 0, both REPAIR COMPLETE. `access-control.md`, `validation/2026-12-16-access-control/` |
+| **Unauthenticated traffic, §3.8, end to end** | the fifth smell resolved the whole way, 2026-12-21: `RequestAuthentication` per filter the chain registers or mechanism it enables - `none` for a chain that registers neither - and `CallCredential` per client interceptor, property names only; detector and editor warning deciding per service through one `AuthenticationVerdict` over the request check, the connectors' `clientAuth` and whether another service calls it; a quickfix without a dialog, the skill `resolve-unauthenticated-traffic` with four recipes, two checks and a probe that supplies a throwaway key and asks for refusal without it and an answer with it. Measured on Lakeside Mutual: 3 services accepting unauthenticated requests, two generated proposals for PolicyManagement, 3 → 2 each, the first passing a one-direction probe under an empty accepted set, the second passing both directions; §3.1 18 → 6 on the way, §3.6 unchanged at 12. `unauthenticated-traffic.md`, `validation/2026-12-21-unauthenticated-traffic/` |
 | Deployment coverage of the detection | `detect-smells.sh --deployment` compares the operation model against the service models and reports every node deploying no reconstructed microservice as a *potential unmodelled client*. On Lakeside Mutual: the monitoring server and the NGINX demonstration - the two real clients of the Customer Core's connector that the models do not carry |
 
 ## A. Security smell: the rest of the facts
@@ -93,20 +94,38 @@ Ordered by cost rather than by section number.
 | ~~3.1~~ | ~~Insufficient access control~~ | **done, 2026-12-16** (MRF #24, LEMMA #30; `access-control.md`, `smells/3-1-insufficient-access-control.md`): facts, aspects, detector, editor warning, quickfix, skill and gates. 18 open operations on Lakeside Mutual, taken to 0 by two generated proposals, both REPAIR COMPLETE (`validation/2026-12-16-access-control/`) | — |
 | ~~3.2~~ | ~~Publicly accessible microservices~~ | **done, 2026-12-21** (`exposure.md`, `smells/3-2-publicly-accessible-microservices.md`, `validation/2026-12-17-public-exposure/`): facts, aspects, detector, editor warning, quickfix, skill, two gate checks and a route probe. 6 nodes reachable from outside on Lakeside Mutual → 0 over two generated proposals; the first passed every gate and failed every route, the probe was strengthened, the second passed it and a live probe | — |
 | 3.10 | Centralized authorization | one field on 3.1's fact - whether a service enforces locally or by calling another service - and a counting rule over the system. Unblocked since 3.1 landed; the positive case is fixture-only, Lakeside Mutual authorizes locally everywhere | medium |
-| 3.8 | Unauthenticated traffic | an application-level credential check, both ends. Shares 3.7's cause ids | medium |
+| ~~3.8~~ | ~~Unauthenticated traffic~~ | **done, 2026-12-21** (`unauthenticated-traffic.md`, `smells/3-8-unauthenticated-traffic.md`, `validation/2026-12-21-unauthenticated-traffic/`): `RequestAuthentication` per check or `none`, `CallCredential` per interceptor; a rule over both halves that judges a service no service calls on the request half alone; two checks (`mismatch`, `nosecret`) and a probe in both directions. 3 services on Lakeside Mutual → 2 over two generated proposals, §3.1 18 → 6 on the way with no new §3.6 finding | — |
 | 3.9 | Multiple user authentication | a user-store reader. Shares 3.1's reader | medium |
 | 3.5 | Non-encrypted data exposure | **decision**: where a sensitivity marking comes from. Guessing from field names is excluded | large |
 | 3.4 | Own crypto code | an import and dependency reader, and a shape matcher that is not name-based | large |
 | 3.3 | Unnecessary privileges | **A4**, and the corpus declares none of the eight keys it would read | large |
 
-**3.6 and 3.1 are done**, each measured end to end on Lakeside Mutual. Its reader feeds 3.10 and half of 3.8, so **3.10 is now
-unblocked** and 3.2 and 3.8 are the next steps. **3.3 is the only one that cannot
-be tested either way** against anything available here.
+**3.6, 3.1, 3.2 and 3.8 are done**, each measured end to end on Lakeside
+Mutual. 3.1's reader feeds 3.10, so **3.10 is the next medium one**, then
+3.9. **3.3 is the only one that cannot be tested either way** against
+anything available here.
 
 Two cross-cutting items the plans keep arriving at: **A7**, because several
 facts want more than one piece of evidence, and the open question of whether the
-operation DSL accepts aspects on containers, which 3.2 has to answer before 3.3
-can be built.
+operation DSL accepts aspects on containers, which 3.2 has answered: it does.
+
+### A''. The campaign: every smell resolved on one tree
+
+**After the separate smells, not before.** Each smell so far was resolved on
+its own branch from `622632f`, one or two causes, to show its path works.
+What has not been shown is the system with every finding of every detected
+smell resolved on one tree - the *secured* Lakeside Mutual the thesis can
+hold up - and that needs a driver the per-smell pipelines do not have.
+
+| | |
+|---|---|
+| What it does | detect, pick the next cause by a fixed order, propose with that smell's skill, verify with `verify-refactoring.sh` against the models of the proposal's base, stack the commit, repeat; one final run of all five detections and every smell's probes on the result |
+| The order, and why | **3.8 first**: the request check on the two backends also closes 3.1's 18 operations, without the literal key 3.1's own proposals introduced, so 3.1 needs no proposal. **3.7 next**: the four channel causes and the monitoring fix (the five recorded proposals of the `secured` tree), which turns the Customer Core's 3.8 finding into authenticated. **3.6 after 3.7**, because mutual TLS brings key stores and their passwords into the configuration. **3.2 last**, because the gateway changes every frontend URL and published port, and every earlier probe would otherwise be re-declared |
+| What exists | one headless driver and one pipeline per smell under the validation packages' `driver/`; `base` on every record; the verify script per cause type |
+| What is missing | the loop, the cause order, a run folder per campaign, and the final cross-smell report |
+| Cost | about 12 proposals at 5 to 7 USD, 3 to 4 hours wall time with verifications |
+| Stays non-zero by design | 3.1's four operations open on purpose, 3.2's three frontends published, and what the models do not carry: the gateway-to-backend hop, the frontends' TLS, the Node service's request check |
+| Size | medium |
 
 ## B. Node plugin, steps 3 and 4
 

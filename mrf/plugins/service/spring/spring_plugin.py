@@ -8,6 +8,7 @@ annotations on its operations - see :mod:`mrf.plugins.service.spring.security`.
 """
 
 import logging
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 
@@ -38,6 +39,14 @@ from mrf.modules.service import (
 from mrf.plugins.common.common_plugin import Data, JavaClassArtifact
 from mrf.plugins.common.spring_mapping import find_mapping
 from mrf.plugins.reconstruction_plugin import Plugin
+from mrf.plugins.service.communication.configuration import module_of
+from mrf.plugins.service.spring.authentication import (
+    call_credential_data,
+    is_credential_interceptor,
+    read_call_credentials,
+    read_request_authentication,
+    request_authentication_data,
+)
 from mrf.plugins.service.spring.security import (
     is_security_configuration,
     method_security_data,
@@ -138,9 +147,11 @@ class SpringPlugin(Plugin):
             self.__reconstruct_interface(clazz)
 
         # Reconstruct what the security configuration states, on the
-        # microservice it belongs to
+        # microservice it belongs to, and what a service checks on an
+        # incoming request or attaches to an outgoing one
         for clazz in self.java_classes:
             self.__reconstruct_security(clazz)
+            self.__reconstruct_authentication(clazz)
 
         return SpringReconstructionResult(self.microservices, self.complex_types)
 
@@ -240,6 +251,70 @@ class SpringPlugin(Plugin):
             clazz, self.sources.get(java_class.path, ""), java_class.path
         )
         service.data.extend(security_data(configuration))
+
+    def __reconstruct_authentication(self, java_class: JavaClassArtifact) -> None:
+        """Attach the request checks and the call credentials to their service.
+
+        A security configuration class yields the checks its chain registers;
+        a class implementing an HTTP client interceptor yields what it writes
+        into the requests. Both belong to the microservice whose package they
+        share, as the security configuration does.
+
+        Args:
+            java_class (JavaClassArtifact): A parsed class, of any kind
+        """
+        clazz = get_class_from_tree(java_class.tree)
+        configures = is_security_configuration(clazz)
+        intercepts = is_credential_interceptor(clazz)
+        if not configures and not intercepts:
+            return
+        service = self.__service_of(java_class)
+        if service is None:
+            logger.warning(
+                "%s states request authentication but belongs to no reconstructed "
+                "microservice; it is not reported.",
+                java_class.path,
+            )
+            return
+        source = self.sources.get(java_class.path, "")
+        if configures:
+            checks = read_request_authentication(
+                source, java_class.path, self.__class_source(java_class.path)
+            )
+            service.data.extend(request_authentication_data(checks))
+        if intercepts:
+            credentials = read_call_credentials(clazz, source, java_class.path)
+            service.data.extend(call_credential_data(credentials))
+
+    def __service_of(self, java_class: JavaClassArtifact) -> Microservice | None:
+        """The reconstructed microservice whose package a class shares."""
+        qualified_name = get_qualified_class_name(java_class.tree)
+        return next(
+            (
+                microservice
+                for microservice in self.microservices
+                if match_microservice_interface(
+                    microservice.qualified_name, qualified_name
+                )
+            ),
+            None,
+        )
+
+    def __class_source(self, path: str) -> Callable[[str], str | None]:
+        """A lookup of another class's source by its simple name.
+
+        Within the same module as the given file: a filter's class beside its
+        configuration.
+        """
+        module = module_of(path) or ""
+
+        def lookup(simple_name: str) -> str | None:
+            for other, source in self.sources.items():
+                if other.endswith(f"/{simple_name}.java") and other.startswith(module):
+                    return source
+            return None
+
+        return lookup
 
     def __reconstruct_operation(
         self, method: MethodDeclaration, unit: CompilationUnit

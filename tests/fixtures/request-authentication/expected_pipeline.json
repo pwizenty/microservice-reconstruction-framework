@@ -1,0 +1,308 @@
+{
+  "microservices": [
+    {
+      "data": [
+        {
+          "name": "public",
+          "values": {}
+        },
+        {
+          "name": "functional",
+          "values": {}
+        },
+        {
+          "name": "SecurityFilterChain",
+          "values": {
+            "authorization": "configured",
+            "csrfDisabled": "false",
+            "methodSecurity": "false",
+            "valueSource": "src/com/example/basic/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "anyRequest",
+            "access": "authenticated",
+            "valueSource": "src/com/example/basic/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "RequestAuthentication",
+          "values": {
+            "mechanism": "basic",
+            "scope": "allRequests",
+            "valueSource": "src/com/example/basic/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "RequestAuthentication",
+          "values": {
+            "mechanism": "oidc",
+            "scope": "allRequests",
+            "valueSource": "src/com/example/basic/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        }
+      ],
+      "interfaces": [],
+      "name": "Basic",
+      "origin_file": "src/com/example/basic/BasicApplication.java",
+      "qualified_name": "com.example.basic.Basic"
+    },
+    {
+      "data": [
+        {
+          "name": "public",
+          "values": {}
+        },
+        {
+          "name": "functional",
+          "values": {}
+        },
+        {
+          "name": "CallCredential",
+          "values": {
+            "credentialKind": "apiKey",
+            "header": "Authorization",
+            "credentialProperty": "apikey.value",
+            "valueSource": "src/com/example/caller/infrastructure/ApiKeyRequestInterceptor.java"
+          }
+        },
+        {
+          "name": "CallCredential",
+          "values": {
+            "credentialKind": "basic",
+            "header": "Authorization",
+            "credentialProperty": "reporting.user",
+            "valueSource": "src/com/example/caller/infrastructure/BasicAuthInterceptor.java"
+          }
+        },
+        {
+          "name": "CallCredential",
+          "values": {
+            "credentialKind": "apiKey",
+            "headerProperty": "apikey.header",
+            "credentialProperty": "apikey.value",
+            "valueSource": "src/com/example/caller/interfaces/configuration/HeaderRequestInterceptor.java"
+          }
+        }
+      ],
+      "interfaces": [],
+      "name": "Caller",
+      "origin_file": "src/com/example/caller/CallerApplication.java",
+      "qualified_name": "com.example.caller.Caller"
+    },
+    {
+      "data": [
+        {
+          "name": "public",
+          "values": {}
+        },
+        {
+          "name": "functional",
+          "values": {}
+        },
+        {
+          "name": "SecurityFilterChain",
+          "values": {
+            "authorization": "configured",
+            "csrfDisabled": "true",
+            "methodSecurity": "false",
+            "valueSource": "src/com/example/keyed/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "anyRequest",
+            "access": "authenticated",
+            "valueSource": "src/com/example/keyed/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "RequestAuthentication",
+          "values": {
+            "mechanism": "apiKey",
+            "filter": "ApiKeyAuthFilter",
+            "headerProperty": "apikey.header",
+            "keySetProperty": "apikey.validkeys",
+            "scope": "allRequests",
+            "valueSource": "src/com/example/keyed/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        }
+      ],
+      "interfaces": [],
+      "name": "Keyed",
+      "origin_file": "src/com/example/keyed/KeyedApplication.java",
+      "qualified_name": "com.example.keyed.Keyed"
+    },
+    {
+      "data": [
+        {
+          "name": "public",
+          "values": {}
+        },
+        {
+          "name": "functional",
+          "values": {}
+        },
+        {
+          "name": "SecurityFilterChain",
+          "values": {
+            "authorization": "none",
+            "csrfDisabled": "false",
+            "methodSecurity": "false",
+            "valueSource": "src/com/example/odd/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "RequestAuthentication",
+          "values": {
+            "mechanism": "unresolved",
+            "filter": "filters.build()",
+            "scope": "unresolved",
+            "valueSource": "src/com/example/odd/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        }
+      ],
+      "interfaces": [],
+      "name": "Odd",
+      "origin_file": "src/com/example/odd/OddApplication.java",
+      "qualified_name": "com.example.odd.Odd"
+    },
+    {
+      "data": [
+        {
+          "name": "public",
+          "values": {}
+        },
+        {
+          "name": "functional",
+          "values": {}
+        },
+        {
+          "name": "SecurityFilterChain",
+          "values": {
+            "authorization": "none",
+            "csrfDisabled": "true",
+            "methodSecurity": "false",
+            "valueSource": "src/com/example/open/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "RequestAuthentication",
+          "values": {
+            "mechanism": "none",
+            "scope": "allRequests",
+            "valueSource": "src/com/example/open/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        }
+      ],
+      "interfaces": [],
+      "name": "Open",
+      "origin_file": "src/com/example/open/OpenApplication.java",
+      "qualified_name": "com.example.open.Open"
+    },
+    {
+      "data": [
+        {
+          "name": "public",
+          "values": {}
+        },
+        {
+          "name": "functional",
+          "values": {}
+        },
+        {
+          "name": "SecurityFilterChain",
+          "values": {
+            "authorization": "configured",
+            "csrfDisabled": "false",
+            "methodSecurity": "false",
+            "valueSource": "src/com/example/tokened/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "anyRequest",
+            "access": "authenticated",
+            "valueSource": "src/com/example/tokened/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "RequestAuthentication",
+          "values": {
+            "mechanism": "bearerToken",
+            "filter": "TokenAuthenticationFilter",
+            "headerProperty": "token.header",
+            "scope": "pathPattern",
+            "pattern": "/api/**,/internal/**",
+            "valueSource": "src/com/example/tokened/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        }
+      ],
+      "interfaces": [],
+      "name": "Tokened",
+      "origin_file": "src/com/example/tokened/TokenedApplication.java",
+      "qualified_name": "com.example.tokened.Tokened"
+    }
+  ],
+  "contexts": [
+    {
+      "collections": [],
+      "data": [],
+      "data_structures": [],
+      "enums": [],
+      "name": "Basic",
+      "origin_file": "src/com/example/basic/BasicApplication.java",
+      "qualified_name": "com.example.basic.Basic"
+    },
+    {
+      "collections": [],
+      "data": [],
+      "data_structures": [],
+      "enums": [],
+      "name": "Caller",
+      "origin_file": "src/com/example/caller/CallerApplication.java",
+      "qualified_name": "com.example.caller.Caller"
+    },
+    {
+      "collections": [],
+      "data": [],
+      "data_structures": [],
+      "enums": [],
+      "name": "Keyed",
+      "origin_file": "src/com/example/keyed/KeyedApplication.java",
+      "qualified_name": "com.example.keyed.Keyed"
+    },
+    {
+      "collections": [],
+      "data": [],
+      "data_structures": [],
+      "enums": [],
+      "name": "Odd",
+      "origin_file": "src/com/example/odd/OddApplication.java",
+      "qualified_name": "com.example.odd.Odd"
+    },
+    {
+      "collections": [],
+      "data": [],
+      "data_structures": [],
+      "enums": [],
+      "name": "Open",
+      "origin_file": "src/com/example/open/OpenApplication.java",
+      "qualified_name": "com.example.open.Open"
+    },
+    {
+      "collections": [],
+      "data": [],
+      "data_structures": [],
+      "enums": [],
+      "name": "Tokened",
+      "origin_file": "src/com/example/tokened/TokenedApplication.java",
+      "qualified_name": "com.example.tokened.Tokened"
+    }
+  ],
+  "operation": []
+}

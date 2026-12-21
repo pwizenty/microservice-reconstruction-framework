@@ -27,6 +27,15 @@ at two levels, and the fixture has a service per shape of the chain.
 | `helper` | what the reader cannot read: `requestMatchers(publicPaths())` and `anyRequest().access(…)`. Both rules are reported with `access = unresolved`, never as open or guarded. No `@EnableWebSecurity`: the bean's return type is what makes the class a configuration, and `methodSecurity = false` |
 | `legacy` | the configuration before Spring Security 5.7: `extends WebSecurityConfigurerAdapter`, `authorizeRequests()` without a lambda, `antMatchers`, a single-valued constant (`HEALTH`), `csrf().disable()` at the end of the same statement, `@EnableGlobalMethodSecurity` |
 
+## What it also carries, for §3.8
+
+Every chain here is also read for what it checks on a request
+(`RequestAuthentication`, smell §3.8): `guarded` registers `ApiKeyFilter`
+inline and reads as `apiKey`; `open`, `helper` and `legacy` register no
+filter and read as `mechanism = none`, which is the fact that tells a chain
+that states no check from a service whose configuration was never read. The
+fixture `request-authentication` exercises the shapes of that reader.
+
 ## What it asserts by absence
 
 No rule for a CORS registration, no rule for a filter, and no service with
