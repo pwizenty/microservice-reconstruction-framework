@@ -1,0 +1,143 @@
+import technology from "../technology/deployment_base.technology" as deploymentBase
+import technology from "../technology/spring.technology" as javaWithSpring
+import microservices from "../service/CustomerCore.services" as CustomerCore
+import microservices from "../service/CustomerManagement.services" as CustomerManagement
+import microservices from "../service/PolicyManagement.services" as PolicyManagement
+import microservices from "../service/CustomerSelfService.services" as CustomerSelfService
+import microservices from "../service/RiskManagement.services" as RiskManagement
+
+@technology(deploymentBase)
+container CustomerCoreContainer
+    deployment technology deploymentBase::_deployment.Kubernetes
+    with operation environment "eclipse-temurin:21-jre"
+    deploys CustomerCore::com.lakesidemutual.customercore.CustomerCore {
+    aspects {
+        deploymentBase::_aspects.NodeExposure(exposure = "published");
+        deploymentBase::_aspects.NodeRole(role = "unclassified");
+        deploymentBase::_aspects.PublishedPort(containerPort = "8110", publishedPort = "8110", exposure = "published");
+        deploymentBase::_aspects.ConfiguredCredential(property = "apikey.validkeys", kind = "apiKey", valueForm = "literal");
+        deploymentBase::_aspects.ConfiguredCredential(property = "spring.datasource.password", kind = "database", valueForm = "literal");
+    }
+    default values {
+        springApplicationName = "customer-core"
+        serverPort = 8110
+    }
+}
+
+@technology(deploymentBase)
+container CustomerManagementBackendContainer
+    deployment technology deploymentBase::_deployment.Kubernetes
+    with operation environment "eclipse-temurin:21-jre"
+    deploys CustomerManagement::com.lakesidemutual.customermanagement.CustomerManagement
+    depends on nodes CustomerCoreContainer {
+    aspects {
+        deploymentBase::_aspects.NodeExposure(exposure = "published");
+        deploymentBase::_aspects.NodeRole(role = "unclassified");
+        deploymentBase::_aspects.PublishedPort(containerPort = "8100", publishedPort = "8100", exposure = "published");
+        deploymentBase::_aspects.ConfiguredCredential(property = "apikey.value", kind = "apiKey", valueForm = "literal");
+        deploymentBase::_aspects.ConfiguredCredential(property = "spring.datasource.password", kind = "database", valueForm = "literal");
+    }
+    default values {
+        springApplicationName = "customer-management-backend"
+        serverPort = 8100
+    }
+}
+
+@technology(deploymentBase)
+container PolicyManagementBackendContainer
+    deployment technology deploymentBase::_deployment.Kubernetes
+    with operation environment "eclipse-temurin:21-jre"
+    deploys PolicyManagement::com.lakesidemutual.policymanagement.PolicyManagement
+    depends on nodes CustomerCoreContainer {
+    aspects {
+        deploymentBase::_aspects.NodeExposure(exposure = "published");
+        deploymentBase::_aspects.NodeRole(role = "unclassified");
+        deploymentBase::_aspects.PublishedPort(containerPort = "8090", publishedPort = "8090", exposure = "published");
+        deploymentBase::_aspects.PublishedPort(containerPort = "61613", publishedPort = "61613", exposure = "published");
+        deploymentBase::_aspects.PublishedPort(containerPort = "61616", publishedPort = "61616", exposure = "published");
+        deploymentBase::_aspects.ConfiguredCredential(property = "apikey.value", kind = "apiKey", valueForm = "literal");
+        deploymentBase::_aspects.ConfiguredCredential(property = "spring.activemq.password", kind = "broker", valueForm = "literal");
+        deploymentBase::_aspects.ConfiguredCredential(property = "spring.datasource.password", kind = "database", valueForm = "literal");
+    }
+    default values {
+        springApplicationName = "policy-management-backend"
+        serverPort = 8090
+    }
+}
+
+@technology(deploymentBase)
+container CustomerSelfServiceBackendContainer
+    deployment technology deploymentBase::_deployment.Kubernetes
+    with operation environment "eclipse-temurin:21-jre"
+    deploys CustomerSelfService::com.lakesidemutual.customerselfservice.CustomerSelfService
+    depends on nodes CustomerCoreContainer, PolicyManagementBackendContainer {
+    aspects {
+        deploymentBase::_aspects.NodeExposure(exposure = "published");
+        deploymentBase::_aspects.NodeRole(role = "unclassified");
+        deploymentBase::_aspects.PublishedPort(containerPort = "8080", publishedPort = "8080", exposure = "published");
+        deploymentBase::_aspects.ConfiguredCredential(property = "apikey.value", kind = "apiKey", valueForm = "literal");
+        deploymentBase::_aspects.ConfiguredCredential(property = "spring.activemq.password", kind = "broker", valueForm = "literal");
+        deploymentBase::_aspects.ConfiguredCredential(property = "spring.datasource.password", kind = "database", valueForm = "literal");
+    }
+    default values {
+        springApplicationName = "customer-self-service-backend"
+        serverPort = 8080
+    }
+}
+
+@technology(deploymentBase)
+container RiskManagementServerContainer
+    deployment technology deploymentBase::_deployment.Kubernetes
+    with operation environment "node:16"
+    deploys RiskManagement::riskmanagement.RiskManagement
+    depends on nodes PolicyManagementBackendContainer {
+    aspects {
+        deploymentBase::_aspects.NodeExposure(exposure = "published");
+        deploymentBase::_aspects.NodeRole(role = "unclassified");
+        deploymentBase::_aspects.PublishedPort(containerPort = "50051", publishedPort = "50051", exposure = "published");
+    }
+    default values {
+        springApplicationName = "risk-management"
+        serverPort = 50051
+    }
+}
+
+@technology(deploymentBase)
+container AppContainer
+    deployment technology deploymentBase::_deployment.Kubernetes
+    with operation environment "eclipse-temurin:21-jre"
+    deploys CustomerCore::com.lakesidemutual.customercore.CustomerCore {
+    aspects {
+        deploymentBase::_aspects.NodeExposure(exposure = "internal");
+        deploymentBase::_aspects.NodeRole(role = "unclassified");
+        deploymentBase::_aspects.PublishedPort(containerPort = "8110", exposure = "internal");
+        deploymentBase::_aspects.ConfiguredCredential(property = "apikey.validkeys", kind = "apiKey", valueForm = "literal");
+        deploymentBase::_aspects.ConfiguredCredential(property = "spring.datasource.password", kind = "database", valueForm = "literal");
+    }
+    default values {
+        springApplicationName = "customer-core"
+        serverPort = 8110
+    }
+}
+
+@technology(deploymentBase)
+@technology(javaWithSpring)
+SpringBootAdmin is javaWithSpring::_infrastructure.SpringBootAdmin
+with operation environment "eclipse-temurin:21-jre" {
+    aspects {
+        deploymentBase::_aspects.NodeExposure(exposure = "published");
+        deploymentBase::_aspects.NodeRole(role = "monitoring");
+        deploymentBase::_aspects.PublishedPort(containerPort = "9000", publishedPort = "9000", exposure = "published");
+    }
+}
+
+@technology(deploymentBase)
+@technology(javaWithSpring)
+Proxy is javaWithSpring::_infrastructure.Proxy
+with operation environment "nginx" {
+    aspects {
+        deploymentBase::_aspects.NodeExposure(exposure = "published");
+        deploymentBase::_aspects.NodeRole(role = "reverseProxy");
+        deploymentBase::_aspects.PublishedPort(containerPort = "80", publishedPort = "80", exposure = "published");
+    }
+}

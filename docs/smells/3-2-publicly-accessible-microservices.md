@@ -4,7 +4,12 @@ The one smell where **the operation model is the primary input** rather than the
 service models. Everything else in this folder is read from a service's own
 sources; this is read from how the system is deployed.
 
-**Status 2026-12-16: the MRF half (§4) is built**, measured and documented
+**Status 2026-12-21: done, measured end to end.** Two generated proposals
+on Lakeside Mutual, 6 nodes reachable from outside → 0 each; the first
+REPAIR COMPLETE on the gates as built and broken on every route, the probe
+strengthened to every declared route, the second REPAIR COMPLETE on the
+stronger probe and a live probe (`../../validation/2026-12-17-public-exposure/`).
+Before that, 2026-12-16: **the MRF half (§4) is built**, measured and documented
 in `../exposure.md`. Three things differ from the plan as written: a
 `NodeExposure` summary per node joins `PublishedPort`, so a node with no
 mapping says *internal* rather than nothing; `bindAddress` is absent where
@@ -22,8 +27,7 @@ skill `resolve-publicly-accessible-microservices`, and in
 the host. One request carries the whole deployment, because the
 refactoring is one change. Measured on Lakeside Mutual: **6 nodes reachable
 from outside** - the five backends and the admin server - 1 reachable by
-design, 1 internal, 0 not decidable (`../exposure.md` §4). A generated
-proposal has not been run yet.
+design, 1 internal, 0 not decidable (`../exposure.md` §4).
 
 ## 1. The smell
 

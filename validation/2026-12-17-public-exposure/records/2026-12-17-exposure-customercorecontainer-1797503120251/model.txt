@@ -1,0 +1,21 @@
+cause         exposure:CustomerCoreContainer
+label         the published ports of CustomerCoreContainer
+findings      6
+smell         Publicly accessible microservices
+keepOnHost    none (chosen by the user)
+skill         lemma-smell-refactoring:resolve-publicly-accessible-microservices (copied verbatim as skill.md)
+target        /Users/phil/Entwicklung/MSA-Examples/lakeside-review/e2e-exposure
+base          622632f7a9a2fb9f70ee48ccc94ee0265c1e6fad
+
+model         claude-fable-5-1
+cli           2.1.292 (Claude Code)
+session       0abf842f-210c-4cdf-a614-9e80bdb2f880
+turns         124
+duration_s    732
+cost_usd      6.741580500000001
+outcome       patch produced
+
+Not verified here. A patch is not evidence that the smell is resolved -
+that needs the verification step: re-reconstruct, re-detect, and confirm
+the finding count fell, the build is green on a clean checkout, and the
+system still starts.

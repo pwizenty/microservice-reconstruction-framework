@@ -177,9 +177,16 @@ one reverse proxy belongs to the demonstration's Compose file, not to the
 system's, and the models cannot tell the two files apart. The skill checks
 what the proxy fronts before routing through it.
 
-The resolution path - quickfix, skill, two gate checks and two probes - is
-built and tested on the fixture; a generated proposal on Lakeside Mutual
-has not been run yet.
+**Two generated proposals**, both from `622632f`, both an NGINX gateway on
+`8000:80` with every backend behind it: 6 reachable nodes → 0, nine nodes
+judged, nothing moved to `127.0.0.1`, nothing deleted. The first passed
+every gate and answered `400` on every route - an nginx `proxy_set_header`
+inside a `location` discards the `server`'s, so Tomcat saw `Host:
+customer_core` - which the probe of the time did not ask about. The probe
+now holds a proposal to every route its notes declare; the first proposal
+fails it, the second passes it and a live probe of real resources, HATEOAS
+links and refused ports. Records, reports, models, driver and what is not
+established: `../validation/2026-12-17-public-exposure/`.
 
 ## 5. Where its view ends
 
