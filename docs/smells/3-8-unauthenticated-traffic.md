@@ -1,5 +1,19 @@
 # Plan: §3.8 Unauthenticated traffic
 
+**Status 2026-12-21: the MRF half (§4) is built**, measured and documented
+in `../unauthenticated-traffic.md`. Three things differ from the plan as
+written: a `RequestAuthentication` with `mechanism = none` is emitted for a
+chain that registers no check, so the two unguarded backends are a fact and
+not an absence; the callee fact carries the `filter` class and, where the
+chain is limited, the `pattern`; the caller fact carries the `header` or
+`headerProperty` beside `credentialProperty`. §7 below misstates the corpus:
+only the Customer Core checks an API key, the Self-Service backend checks a
+user token, and the two other backends check nothing (§3 of the document).
+The LEMMA half uses its own cause id `authentication:<Service>` rather than
+§3.7's `endpoint:`, because the verify step classifies a record by the id's
+prefix; the request names §3.7's cause for the same channel as the
+transport half.
+
 **Half of this one is already in production.** The paper prescribes two
 refactorings and insists both apply; MRF reconstructs the evidence for one of
 them and LEMMA already judges it.
