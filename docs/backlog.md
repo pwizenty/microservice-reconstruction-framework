@@ -100,14 +100,32 @@ Ordered by cost rather than by section number.
 | 3.4 | Own crypto code | an import and dependency reader, and a shape matcher that is not name-based | large |
 | 3.3 | Unnecessary privileges | **A4**, and the corpus declares none of the eight keys it would read | large |
 
-**3.6 and 3.1 are done**, each measured end to end on Lakeside Mutual. Its reader feeds 3.10 and half of 3.8, so **3.10 is now
-unblocked** and 3.2 and 3.8 are the next steps. **3.3 is the only one that cannot
-be tested either way** against anything available here.
+**3.6, 3.1, 3.2 and 3.8 are done**, each measured end to end on Lakeside
+Mutual. 3.1's reader feeds 3.10, so **3.10 is the next medium one**, then
+3.9. **3.3 is the only one that cannot be tested either way** against
+anything available here.
 
 Two cross-cutting items the plans keep arriving at: **A7**, because several
 facts want more than one piece of evidence, and the open question of whether the
-operation DSL accepts aspects on containers, which 3.2 has to answer before 3.3
-can be built.
+operation DSL accepts aspects on containers, which 3.2 has answered: it does.
+
+### A''. The campaign: every smell resolved on one tree
+
+**After the separate smells, not before.** Each smell so far was resolved on
+its own branch from `622632f`, one or two causes, to show its path works.
+What has not been shown is the system with every finding of every detected
+smell resolved on one tree - the *secured* Lakeside Mutual the thesis can
+hold up - and that needs a driver the per-smell pipelines do not have.
+
+| | |
+|---|---|
+| What it does | detect, pick the next cause by a fixed order, propose with that smell's skill, verify with `verify-refactoring.sh` against the models of the proposal's base, stack the commit, repeat; one final run of all five detections and every smell's probes on the result |
+| The order, and why | **3.8 first**: the request check on the two backends also closes 3.1's 18 operations, without the literal key 3.1's own proposals introduced, so 3.1 needs no proposal. **3.7 next**: the four channel causes and the monitoring fix (the five recorded proposals of the `secured` tree), which turns the Customer Core's 3.8 finding into authenticated. **3.6 after 3.7**, because mutual TLS brings key stores and their passwords into the configuration. **3.2 last**, because the gateway changes every frontend URL and published port, and every earlier probe would otherwise be re-declared |
+| What exists | one headless driver and one pipeline per smell under the validation packages' `driver/`; `base` on every record; the verify script per cause type |
+| What is missing | the loop, the cause order, a run folder per campaign, and the final cross-smell report |
+| Cost | about 12 proposals at 5 to 7 USD, 3 to 4 hours wall time with verifications |
+| Stays non-zero by design | 3.1's four operations open on purpose, 3.2's three frontends published, and what the models do not carry: the gateway-to-backend hop, the frontends' TLS, the Node service's request check |
+| Size | medium |
 
 ## B. Node plugin, steps 3 and 4
 
