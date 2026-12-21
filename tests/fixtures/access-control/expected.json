@@ -105,6 +105,7 @@
             "mechanism": "apiKey",
             "filter": "ApiKeyFilter",
             "scope": "allRequests",
+            "enforcement": "local",
             "valueSource": "src/com/example/guarded/interfaces/configuration/WebSecurityConfiguration.java"
           }
         }

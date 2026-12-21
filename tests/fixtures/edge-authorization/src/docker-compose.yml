@@ -1,0 +1,31 @@
+services:
+  # An API gateway that decides before it forwards: nginx asks an auth
+  # service for every request. Enforced, authRequest.
+  gateway:
+    build: ./gateway
+    ports:
+      - "8000:80"
+    depends_on:
+      - backend
+
+  # A reverse proxy whose configuration is mounted and checks nothing:
+  # it forwards everything. None.
+  proxy:
+    image: nginx:stable-alpine
+    volumes:
+      - ./proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "8080:80"
+
+  # A gateway from an image alone, configured outside the repository.
+  # Unresolved: the file that would say is not here.
+  edge-gateway:
+    image: traefik:v3
+    ports:
+      - "9000:80"
+
+  # Not an edge: no EdgeAuthorization at all.
+  backend:
+    image: eclipse-temurin:21-jre
+    expose:
+      - "8080"

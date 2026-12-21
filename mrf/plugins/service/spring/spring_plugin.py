@@ -39,7 +39,11 @@ from mrf.modules.service import (
 from mrf.plugins.common.common_plugin import Data, JavaClassArtifact
 from mrf.plugins.common.spring_mapping import find_mapping
 from mrf.plugins.reconstruction_plugin import Plugin
-from mrf.plugins.service.communication.configuration import module_of
+from mrf.plugins.service.communication.configuration import (
+    ServiceConfiguration,
+    module_of,
+    read_configurations,
+)
 from mrf.plugins.service.spring.authentication import (
     call_credential_data,
     is_credential_interceptor,
@@ -110,6 +114,10 @@ class SpringPlugin(Plugin):
         # The text of every Java source, by path: the security configuration
         # is read by name from the text, not from the parse tree.
         self.sources: dict[str, str] = {}
+        # The configuration files of every module, by module: a resource
+        # server names its authority in a property, and the fact carries
+        # the property's name.
+        self.configurations: dict[str, ServiceConfiguration] = {}
         self.name: str
 
     def file_types(self):
@@ -136,6 +144,7 @@ class SpringPlugin(Plugin):
         self.sources.update(
             {s.path: s.file for s in source_files if s.suffix in self.file_types()}
         )
+        self.configurations.update(read_configurations(source_files))
         # Reconstruct microservices
         for clazz in self.java_classes:
             microservice = self.__reconstruct_microservice(clazz)
@@ -279,7 +288,10 @@ class SpringPlugin(Plugin):
         source = self.sources.get(java_class.path, "")
         if configures:
             checks = read_request_authentication(
-                source, java_class.path, self.__class_source(java_class.path)
+                source,
+                java_class.path,
+                self.__class_source(java_class.path),
+                self.__property_names(java_class.path),
             )
             service.data.extend(request_authentication_data(checks))
         if intercepts:
@@ -299,6 +311,19 @@ class SpringPlugin(Plugin):
             ),
             None,
         )
+
+    def __property_names(self, path: str) -> set[str]:
+        """The names of every property the module of a file configures.
+
+        The default and the profile files; never a value.
+        """
+        configuration = self.configurations.get(module_of(path) or "")
+        if configuration is None:
+            return set()
+        names = set(configuration.properties)
+        for profile in configuration.profile_properties.values():
+            names.update(profile)
+        return names
 
     def __class_source(self, path: str) -> Callable[[str], str | None]:
         """A lookup of another class's source by its simple name.

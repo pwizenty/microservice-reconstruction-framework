@@ -113,3 +113,63 @@ it a fact the models carry rather than a side effect of the node type, and it
 is the reason a reverse proxy with a published port is not reported as an
 exposed microservice.
 """
+
+
+# --- smell §3.10 Centralized authorization: what the edge enforces -----------
+
+EDGE_AUTHORIZATION = "EdgeAuthorization"
+"""Meta-data name of what a gateway or reverse proxy enforces on the requests
+it forwards, one per node whose role is ``gateway`` or ``reverseProxy``.
+
+The paper's §3.10 is an application that handles authorization only at the
+edge while its microservices enforce nothing themselves. The service half
+of that is §3.8's ``RequestAuthentication``; this is the edge half, read by
+name from the gateway's own configuration - an nginx ``auth_request``, a
+Spring Cloud Gateway with a security chain - and reported as written.
+Equal to the name of the operation aspect a LEMMA technology model declares.
+"""
+
+AUTHORIZATION_KEY = "authorization"
+"""``enforced`` where the edge's configuration states a check, ``none`` where
+a configuration was read and states none, ``unresolved`` where no
+configuration of the edge was found - an image-only gateway, or one
+configured outside the repository."""
+EDGE_MECHANISM_KEY = "mechanism"
+"""What the edge checks with, comma-separated where several: ``authRequest``,
+``basic``, ``jwt``, ``lua``, ``oidc``, ``oauth2``."""
+
+EDGE_AUTHORIZATION_ENFORCED = "enforced"
+EDGE_AUTHORIZATION_NONE = "none"
+EDGE_AUTHORIZATION_UNRESOLVED = "unresolved"
+
+EDGE_ROLES = [ROLE_GATEWAY, ROLE_REVERSE_PROXY]
+"""The roles whose node is an edge: the component a request passes before it
+reaches a service."""
+
+NGINX_AUTH_DIRECTIVES = [
+    ("auth_request", "authRequest"),
+    ("auth_basic", "basic"),
+    ("auth_jwt", "jwt"),
+    ("access_by_lua", "lua"),
+    ("oidc", "oidc"),
+]
+"""nginx directives that make the edge decide about a request before it
+forwards it, and the mechanism each names. Read as text by name; a
+directive commented out counts, which is the limit of a reader without the
+nginx grammar."""
+
+SPRING_GATEWAY_MARKER = "spring.cloud.gateway"
+"""A module whose properties name Spring Cloud Gateway is a gateway in Java."""
+
+SPRING_GATEWAY_AUTH_MARKERS = [
+    ("spring.security.oauth2", "oauth2"),
+    ("TokenRelay", "oauth2"),
+    ("SecurityWebFilterChain", "oauth2"),
+    ("oauth2ResourceServer", "oauth2"),
+]
+"""What in a Spring gateway's properties or sources says it checks the
+requests it forwards."""
+
+EDGE_CONFIGURATION_SUFFIXES = [".conf", ".properties", ".yml", ".yaml"]
+"""The files of a gateway's build context or mounted volumes that configure
+what it forwards and what it checks."""

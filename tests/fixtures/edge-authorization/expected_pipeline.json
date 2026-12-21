@@ -1,0 +1,189 @@
+{
+  "microservices": [],
+  "contexts": [],
+  "operation": [
+    {
+      "data": [
+        {
+          "name": "ComposeService",
+          "values": {
+            "Name": "gateway"
+          }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "published",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "gateway",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "PublishedPort",
+          "values": {
+            "containerPort": "80",
+            "publishedPort": "8000",
+            "exposure": "published",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "EdgeAuthorization",
+          "values": {
+            "authorization": "enforced",
+            "mechanism": "authRequest",
+            "valueSource": "src/gateway/nginx.conf"
+          }
+        }
+      ],
+      "depends_on": [
+        "BackendContainer"
+      ],
+      "deployed_services": [],
+      "name": "Gateway",
+      "node_type": "INFRASTRUCTURE",
+      "operation_environment": "nginx:stable-alpine",
+      "origin_file": "src/docker-compose.yml",
+      "qualified_name": "Gateway"
+    },
+    {
+      "data": [
+        {
+          "name": "ComposeService",
+          "values": {
+            "Name": "proxy"
+          }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "published",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "reverseProxy",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "PublishedPort",
+          "values": {
+            "containerPort": "80",
+            "publishedPort": "8080",
+            "exposure": "published",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "EdgeAuthorization",
+          "values": {
+            "authorization": "none",
+            "valueSource": "src/proxy/nginx.conf"
+          }
+        }
+      ],
+      "depends_on": [],
+      "deployed_services": [],
+      "name": "Proxy",
+      "node_type": "INFRASTRUCTURE",
+      "operation_environment": null,
+      "origin_file": "src/docker-compose.yml",
+      "qualified_name": "Proxy"
+    },
+    {
+      "data": [
+        {
+          "name": "ComposeService",
+          "values": {
+            "Name": "edge-gateway"
+          }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "published",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "gateway",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "PublishedPort",
+          "values": {
+            "containerPort": "80",
+            "publishedPort": "9000",
+            "exposure": "published",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "EdgeAuthorization",
+          "values": {
+            "authorization": "unresolved",
+            "valueSource": "src/docker-compose.yml"
+          }
+        }
+      ],
+      "depends_on": [],
+      "deployed_services": [],
+      "name": "EdgeGateway",
+      "node_type": "INFRASTRUCTURE",
+      "operation_environment": null,
+      "origin_file": "src/docker-compose.yml",
+      "qualified_name": "EdgeGateway"
+    },
+    {
+      "data": [
+        {
+          "name": "ComposeService",
+          "values": {
+            "Name": "backend"
+          }
+        },
+        {
+          "name": "NodeExposure",
+          "values": {
+            "exposure": "internal",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "NodeRole",
+          "values": {
+            "role": "unclassified",
+            "valueSource": "src/docker-compose.yml"
+          }
+        },
+        {
+          "name": "PublishedPort",
+          "values": {
+            "containerPort": "8080",
+            "exposure": "internal",
+            "valueSource": "src/docker-compose.yml"
+          }
+        }
+      ],
+      "depends_on": [],
+      "deployed_services": [],
+      "name": "BackendContainer",
+      "node_type": "CONTAINER",
+      "operation_environment": null,
+      "origin_file": "src/docker-compose.yml",
+      "qualified_name": "BackendContainer"
+    }
+  ]
+}

@@ -31,7 +31,7 @@ over ``clientAuth`` of the channel.
 
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from javalang.tree import ClassDeclaration, Literal, TypeDeclaration
@@ -39,6 +39,10 @@ from javalang.tree import ClassDeclaration, Literal, TypeDeclaration
 from mrf.plugins.common.common_plugin import Data
 from mrf.plugins.service.communication.credentials import is_credential
 from mrf.utilities.authentication import (
+    AUTHORITY_CALLS,
+    AUTHORITY_PROPERTIES,
+    AUTHORITY_PROPERTY,
+    AUTHORITY_SEGMENTS,
     CALL_CREDENTIAL,
     CHAIN_MECHANISMS,
     CHAIN_RESTRICTION,
@@ -47,6 +51,10 @@ from mrf.utilities.authentication import (
     CREDENTIAL_PREFIXES,
     CREDENTIAL_PROPERTY,
     DISABLED_ARGUMENT,
+    ENFORCEMENT,
+    ENFORCEMENT_DELEGATED,
+    ENFORCEMENT_LOCAL,
+    ENFORCEMENT_UNRESOLVED,
     FILTER,
     FILTER_ADD,
     HEADER,
@@ -60,12 +68,15 @@ from mrf.utilities.authentication import (
     MECHANISM_BEARER_TOKEN,
     MECHANISM_NAMES,
     MECHANISM_NONE,
+    MECHANISM_OIDC,
     MECHANISM_UNRESOLVED,
     METHOD_CALL,
     NEW_INSTANCE,
     PATTERN,
     PLACEHOLDER,
+    REMOTE_CLIENT_TYPES,
     REQUEST_AUTHENTICATION,
+    RESOURCE_SERVER_OPAQUE,
     SCOPE,
     SCOPE_ALL_REQUESTS,
     SCOPE_PATH_PATTERN,
@@ -102,6 +113,11 @@ class RequestAuthentication:
             or ``None``
         scope: ``allRequests``, ``pathPattern`` or ``unresolved``
         pattern: The paths the chain is limited to, where ``scope`` says so
+        enforcement: ``local``, ``delegated`` or ``unresolved`` - where the
+            decision is taken (smell §3.10); ``None`` on a check of
+            mechanism ``none``
+        authority_property: The property naming the issuer, key set or
+            introspection endpoint, or ``None``
         value_source: File the check was read from
     """
 
@@ -111,6 +127,8 @@ class RequestAuthentication:
     key_set_property: str | None = None
     scope: str = SCOPE_ALL_REQUESTS
     pattern: str | None = None
+    enforcement: str | None = None
+    authority_property: str | None = None
     value_source: str | None = None
 
 
@@ -134,7 +152,10 @@ class CallCredential:
 
 
 def read_request_authentication(
-    source: str, path: str, class_source: ClassSource
+    source: str,
+    path: str,
+    class_source: ClassSource,
+    properties: Iterable[str] = (),
 ) -> list[RequestAuthentication]:
     """Read the checks one security configuration class registers.
 
@@ -143,6 +164,8 @@ def read_request_authentication(
         path: Path of the file, reported as the origin of every fact
         class_source: Lookup of another class's source by its simple name,
             for the filter's own ``@Value`` properties
+        properties: The names of the properties the service's configuration
+            files set, for the authority a resource server is configured with
 
     Returns:
         [RequestAuthentication]: One per filter registered and per mechanism
@@ -167,6 +190,7 @@ def read_request_authentication(
             None,
         )
         mechanism = __mechanism_of(filter_class, own)
+        enforcement, authority = __filter_enforcement(mechanism, filter_source, own)
         checks.append(
             RequestAuthentication(
                 mechanism,
@@ -175,6 +199,8 @@ def read_request_authentication(
                 key_set_property,
                 scope,
                 pattern,
+                enforcement,
+                authority,
                 path,
             )
         )
@@ -188,14 +214,26 @@ def read_request_authentication(
             behind = source[call_end(source, match.end()) :]
             if LEGACY_DISABLE.match(behind) is not None:
                 continue
+            body = source[match.end() : call_end(source, match.end())]
+            enforcement, authority = __chain_enforcement(mechanism, body, properties)
             checks.append(
-                RequestAuthentication(mechanism, None, None, None, scope, pattern, path)
+                RequestAuthentication(
+                    mechanism,
+                    None,
+                    None,
+                    None,
+                    scope,
+                    pattern,
+                    enforcement,
+                    authority,
+                    path,
+                )
             )
 
     if not checks:
         checks.append(
             RequestAuthentication(
-                MECHANISM_NONE, None, None, None, scope, pattern, path
+                MECHANISM_NONE, None, None, None, scope, pattern, None, None, path
             )
         )
     logger.debug(
@@ -270,6 +308,10 @@ def request_authentication_data(checks: list[RequestAuthentication]) -> list[Dat
         values[SCOPE] = check.scope
         if check.pattern is not None:
             values[PATTERN] = check.pattern
+        if check.enforcement is not None:
+            values[ENFORCEMENT] = check.enforcement
+        if check.authority_property is not None:
+            values[AUTHORITY_PROPERTY] = check.authority_property
         if check.value_source is not None:
             values[VALUE_SOURCE] = check.value_source
         entry.values = values
@@ -301,6 +343,60 @@ def call_credential_data(credentials: list[CallCredential]) -> list[Data]:
         entry.values = values
         data.append(entry)
     return data
+
+
+def __filter_enforcement(
+    mechanism: str, filter_source: str | None, own_properties: list[str]
+) -> tuple[str | None, str | None]:
+    """Where a filter's decision is taken, and the property naming whom it asks.
+
+    A filter whose class holds an HTTP client asks another component on
+    every request; one without compares against what it holds itself. A
+    filter the reader could not name decides nothing the reader can place.
+    """
+    if mechanism == MECHANISM_UNRESOLVED:
+        return ENFORCEMENT_UNRESOLVED, None
+    if filter_source is not None and any(
+        marker in filter_source for marker in REMOTE_CLIENT_TYPES
+    ):
+        authority = next(
+            (
+                p
+                for p in own_properties
+                if any(segment in p.lower() for segment in AUTHORITY_SEGMENTS)
+            ),
+            None,
+        )
+        return ENFORCEMENT_DELEGATED, authority
+    return ENFORCEMENT_LOCAL, None
+
+
+def __chain_enforcement(
+    mechanism: str, body: str, properties: Iterable[str]
+) -> tuple[str | None, str | None]:
+    """Where a chain mechanism's decision is taken.
+
+    A resource server with an opaque token asks the issuer's introspection
+    endpoint on every request; one with a JWT verifies against the issuer's
+    published keys itself. The authority is the builder call's placeholder
+    where written inline, else Spring's own property where the module's
+    configuration sets it. Basic, form login and a client certificate are
+    decided against what the service holds.
+    """
+    if mechanism != MECHANISM_OIDC:
+        return ENFORCEMENT_LOCAL, None
+    for call, enforcement in AUTHORITY_CALLS:
+        match = call.search(body)
+        if match is not None:
+            placeholder = PLACEHOLDER.search(body, match.end())
+            return enforcement, placeholder.group(1) if placeholder else None
+    names = set(properties)
+    for name, enforcement in AUTHORITY_PROPERTIES:
+        if name in names:
+            return enforcement, name
+    if RESOURCE_SERVER_OPAQUE.search(body) is not None:
+        return ENFORCEMENT_DELEGATED, None
+    return ENFORCEMENT_LOCAL, None
 
 
 def __scope_of(source: str) -> tuple[str, str | None]:

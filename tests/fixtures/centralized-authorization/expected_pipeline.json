@@ -1,0 +1,165 @@
+{
+  "microservices": [
+    {
+      "data": [
+        {
+          "name": "public",
+          "values": {}
+        },
+        {
+          "name": "functional",
+          "values": {}
+        },
+        {
+          "name": "SecurityFilterChain",
+          "values": {
+            "authorization": "configured",
+            "csrfDisabled": "false",
+            "methodSecurity": "false",
+            "valueSource": "src/introspecting/src/main/java/com/example/introspecting/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "anyRequest",
+            "access": "authenticated",
+            "valueSource": "src/introspecting/src/main/java/com/example/introspecting/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "RequestAuthentication",
+          "values": {
+            "mechanism": "oidc",
+            "scope": "allRequests",
+            "enforcement": "delegated",
+            "authorityProperty": "spring.security.oauth2.resourceserver.opaquetoken.introspection-uri",
+            "valueSource": "src/introspecting/src/main/java/com/example/introspecting/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        }
+      ],
+      "interfaces": [],
+      "name": "Introspecting",
+      "origin_file": "src/introspecting/src/main/java/com/example/introspecting/IntrospectingApplication.java",
+      "qualified_name": "com.example.introspecting.Introspecting"
+    },
+    {
+      "data": [
+        {
+          "name": "public",
+          "values": {}
+        },
+        {
+          "name": "functional",
+          "values": {}
+        },
+        {
+          "name": "SecurityFilterChain",
+          "values": {
+            "authorization": "configured",
+            "csrfDisabled": "false",
+            "methodSecurity": "false",
+            "valueSource": "src/issued/src/main/java/com/example/issued/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "anyRequest",
+            "access": "authenticated",
+            "valueSource": "src/issued/src/main/java/com/example/issued/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "RequestAuthentication",
+          "values": {
+            "mechanism": "oidc",
+            "scope": "allRequests",
+            "enforcement": "local",
+            "authorityProperty": "spring.security.oauth2.resourceserver.jwt.issuer-uri",
+            "valueSource": "src/issued/src/main/java/com/example/issued/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        }
+      ],
+      "interfaces": [],
+      "name": "Issued",
+      "origin_file": "src/issued/src/main/java/com/example/issued/IssuedApplication.java",
+      "qualified_name": "com.example.issued.Issued"
+    },
+    {
+      "data": [
+        {
+          "name": "public",
+          "values": {}
+        },
+        {
+          "name": "functional",
+          "values": {}
+        },
+        {
+          "name": "SecurityFilterChain",
+          "values": {
+            "authorization": "configured",
+            "csrfDisabled": "false",
+            "methodSecurity": "false",
+            "valueSource": "src/remote/src/main/java/com/example/remote/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "AccessRule",
+          "values": {
+            "pattern": "anyRequest",
+            "access": "authenticated",
+            "valueSource": "src/remote/src/main/java/com/example/remote/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        },
+        {
+          "name": "RequestAuthentication",
+          "values": {
+            "mechanism": "bearerToken",
+            "filter": "RemoteTokenFilter",
+            "headerProperty": "token.header",
+            "scope": "allRequests",
+            "enforcement": "delegated",
+            "authorityProperty": "authorization.introspection-url",
+            "valueSource": "src/remote/src/main/java/com/example/remote/interfaces/configuration/WebSecurityConfiguration.java"
+          }
+        }
+      ],
+      "interfaces": [],
+      "name": "Remote",
+      "origin_file": "src/remote/src/main/java/com/example/remote/RemoteApplication.java",
+      "qualified_name": "com.example.remote.Remote"
+    }
+  ],
+  "contexts": [
+    {
+      "collections": [],
+      "data": [],
+      "data_structures": [],
+      "enums": [],
+      "name": "Introspecting",
+      "origin_file": "src/introspecting/src/main/java/com/example/introspecting/IntrospectingApplication.java",
+      "qualified_name": "com.example.introspecting.Introspecting"
+    },
+    {
+      "collections": [],
+      "data": [],
+      "data_structures": [],
+      "enums": [],
+      "name": "Issued",
+      "origin_file": "src/issued/src/main/java/com/example/issued/IssuedApplication.java",
+      "qualified_name": "com.example.issued.Issued"
+    },
+    {
+      "collections": [],
+      "data": [],
+      "data_structures": [],
+      "enums": [],
+      "name": "Remote",
+      "origin_file": "src/remote/src/main/java/com/example/remote/RemoteApplication.java",
+      "qualified_name": "com.example.remote.Remote"
+    }
+  ],
+  "operation": []
+}

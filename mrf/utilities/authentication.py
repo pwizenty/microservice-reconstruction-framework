@@ -59,6 +59,21 @@ KEY_SET_PROPERTY = "keySetProperty"
 """The property that holds the accepted keys, **by name only, never the value**."""
 SCOPE = "scope"
 
+# Keys of a RequestAuthentication entry added for smell §3.10 Centralized
+# authorization: where the decision is taken, and which property names the
+# authority it is taken by or asked of.
+ENFORCEMENT = "enforcement"
+"""``local`` where the service verifies by itself - an API key against its
+own set, a signed token against a key or an issuer's published keys -
+``delegated`` where it asks another component on every request - a token
+introspection endpoint, an HTTP client inside the filter - and
+``unresolved`` where the check itself could not be named. Absent on a check
+of mechanism ``none``, which decides nothing."""
+AUTHORITY_PROPERTY = "authorityProperty"
+"""The property that names the authority: an issuer or JWK-set URI for a
+local check against published keys, an introspection URI for a delegated
+one. By name only."""
+
 # Keys of a CallCredential entry. ``headerProperty`` and ``valueSource`` are
 # shared with the entry above.
 CREDENTIAL_KIND = "credentialKind"
@@ -79,6 +94,11 @@ MECHANISM_UNRESOLVED = "unresolved"
 
 # Values of ``credentialKind`` only.
 CREDENTIAL_CLIENT_CERTIFICATE = "clientCertificate"
+
+# Values of ``enforcement``.
+ENFORCEMENT_LOCAL = "local"
+ENFORCEMENT_DELEGATED = "delegated"
+ENFORCEMENT_UNRESOLVED = "unresolved"
 
 # Values of ``scope``.
 SCOPE_ALL_REQUESTS = "allRequests"
@@ -142,6 +162,54 @@ MECHANISM_NAMES = [
 """What a name says about the mechanism, first match wins, on the lower-cased
 class name of a filter or the property it reads. ``apikey`` precedes ``token``
 so that an API token is a key, not a bearer token."""
+
+RESOURCE_SERVER_OPAQUE = re.compile(r"\.opaqueToken\s*\(")
+"""A resource server that asks the issuer on every request: delegated."""
+
+RESOURCE_SERVER_JWT = re.compile(r"\.jwt\s*\(")
+"""A resource server that verifies a signed token against the issuer's keys
+itself: local."""
+
+AUTHORITY_CALLS = [
+    (re.compile(r"\.introspectionUri\s*\("), ENFORCEMENT_DELEGATED),
+    (re.compile(r"\.issuerUri\s*\("), ENFORCEMENT_LOCAL),
+    (re.compile(r"\.jwkSetUri\s*\("), ENFORCEMENT_LOCAL),
+    (re.compile(r"\.decoder\s*\("), ENFORCEMENT_LOCAL),
+]
+"""The resource-server builder calls that name the authority inline, and
+what each says about where the decision is taken."""
+
+AUTHORITY_PROPERTIES = [
+    (
+        "spring.security.oauth2.resourceserver.opaquetoken.introspection-uri",
+        ENFORCEMENT_DELEGATED,
+    ),
+    ("spring.security.oauth2.resourceserver.jwt.issuer-uri", ENFORCEMENT_LOCAL),
+    ("spring.security.oauth2.resourceserver.jwt.jwk-set-uri", ENFORCEMENT_LOCAL),
+    (
+        "spring.security.oauth2.resourceserver.jwt.public-key-location",
+        ENFORCEMENT_LOCAL,
+    ),
+]
+"""Spring's own properties for a resource server's authority, by name, and
+what each says. Read from the module's configuration as names only; the
+value - a URL - is never reconstructed."""
+
+REMOTE_CLIENT_TYPES = [
+    "RestTemplate",
+    "RestClient",
+    "WebClient",
+    "HttpClient",
+    "FeignClient",
+    "OkHttpClient",
+    "introspect",
+]
+"""What in a filter class says the check asks another component: an HTTP
+client of any of Spring's three kinds, Feign, the JDK's, OkHttp, or the
+word itself."""
+
+AUTHORITY_SEGMENTS = ["uri", "url", "introspect", "issuer", "authority", "endpoint"]
+"""What in a placeholder's name says it holds the authority a filter asks."""
 
 CLIENT_INTERCEPTOR_TYPES = [
     "ClientHttpRequestInterceptor",
