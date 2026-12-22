@@ -24,6 +24,10 @@ against OWASP's microservices guidance, is the one quoted above; the rule,
 the facts and this package were corrected to it before anything was pushed.
 The run was repeated with the corrected rule.
 
+**Status: open.** This package measures a detection, not a repair. §3.10 is
+not finished; it is to be returned to when the runnable fixture system
+(backlog A'') exists, and a measured proposal will get a package of its own.
+
 ## 1. What was run
 
 | | |

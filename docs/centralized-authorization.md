@@ -146,6 +146,8 @@ Measuring one needs a runnable fixture system with a gateway that
 authorizes and services that do not, which the backlog lists as one shared
 item with §3.9 and §3.8's OpenID Connect case.
 
+**Open, to return to (2026-12-22).** §3.10 is not finished: the rule has judged only a system that does not have the smell, and no generated proposal has been measured. It is done when the positive path has run end to end on the runnable fixture system (backlog A'': a gateway that authorizes in front of services that do not) and a measured proposal is recorded in `../validation/`.
+
 ## 5. Where its view ends
 
 - **Compose only.** A Kubernetes ingress with an auth annotation says the

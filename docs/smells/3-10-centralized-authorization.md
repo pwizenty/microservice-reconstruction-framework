@@ -1,7 +1,7 @@
 # Plan: §3.10 Centralized authorization
 
-**Status 2026-12-21: built, detection and resolution path; no measured
-proposal - and the plan below misread the smell.** It took §3.10 to be the
+**Status 2026-12-22: built, OPEN - to return to.** Detection and resolution
+path exist, no proposal is measured, and the plan below misread the smell. It took §3.10 to be the
 *decision* taken in one place and proposed counting services that ask an
 authority. The paper's own words, checked against them and against OWASP's
 microservices guidance: *"the application only handles authorization
@@ -19,6 +19,8 @@ edge. Lakeside Mutual has no edge that enforces, so the smell is not there
 to find and the resolution path is tested on the fixtures; a measured
 proposal waits for the runnable fixture system the backlog lists. §§4-6 and
 §9 below are the superseded design, kept as the plan was written.
+
+**Open, to return to (2026-12-22).** §3.10 is not finished: the rule has judged only a system that does not have the smell, and no generated proposal has been measured. It is done when the positive path has run end to end on the runnable fixture system (backlog A'': a gateway that authorizes in front of services that do not) and a measured proposal is recorded in `validation/`.
 
 **Rides on §3.1's facts.** It needs one additional fact and a counting rule, and
 it is the only smell in this folder whose subject is the *system* rather than a
