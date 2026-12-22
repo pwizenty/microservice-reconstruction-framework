@@ -24,9 +24,14 @@ from mrf.plugins.service.spring.authentication import (
     request_authentication_data,
 )
 from mrf.utilities.authentication import (
+    AUTHORITY_PROPERTY,
     CALL_CREDENTIAL,
     CREDENTIAL_KIND,
     CREDENTIAL_PROPERTY,
+    ENFORCEMENT,
+    ENFORCEMENT_DELEGATED,
+    ENFORCEMENT_LOCAL,
+    ENFORCEMENT_UNRESOLVED,
     FILTER,
     HEADER,
     HEADER_PROPERTY,
@@ -193,6 +198,7 @@ class TestTheProperties:
             HEADER_PROPERTY,
             KEY_SET_PROPERTY,
             SCOPE,
+            ENFORCEMENT,
             VALUE_SOURCE,
         }
 
@@ -242,6 +248,7 @@ class TestNothingIsAFact:
         assert check.value_source == PATH
 
     def test_none_is_written_with_its_scope_and_source_only(self) -> None:
+        # A chain that decides nothing has no enforcement either.
         (data,) = request_authentication_data(checks(".csrf(c -> c.disable())"))
         assert data.name == REQUEST_AUTHENTICATION
         assert data.values == {
@@ -277,6 +284,154 @@ class TestTheScope:
         assert data.values[PATTERN] == "/api/**"
         (data,) = request_authentication_data(checks(".addFilter(filter)"))
         assert PATTERN not in data.values
+
+
+REMOTE_FILTER = """
+public class RemoteTokenFilter {
+    @Value("${token.header}") private String header;
+    @Value("${authorization.introspection-url}") private String introspectionUrl;
+    private final RestTemplate restTemplate = new RestTemplate();
+}
+"""
+
+OPAQUE_PROPERTIES = {
+    "server.port",
+    "spring.security.oauth2.resourceserver.opaquetoken.introspection-uri",
+    "spring.security.oauth2.resourceserver.opaquetoken.client-secret",
+}
+JWT_PROPERTIES = {"spring.security.oauth2.resourceserver.jwt.issuer-uri"}
+
+
+class TestWhereTheDecisionIsTaken:
+    """Smell §3.10: ``enforcement`` and ``authorityProperty`` on each check."""
+
+    def test_an_api_key_against_the_own_set_is_local(self) -> None:
+        (check,) = checks(".addFilter(filter)")
+        assert check.enforcement == ENFORCEMENT_LOCAL
+        assert check.authority_property is None
+
+    def test_a_filter_holding_an_http_client_is_delegated(self) -> None:
+        (check,) = checks(
+            ".addFilterBefore(tokenFilter(http), Other.class)",
+            {"TokenFilter": REMOTE_FILTER}.get,
+        )
+        assert check.enforcement == ENFORCEMENT_DELEGATED
+        assert check.authority_property == "authorization.introspection-url"
+
+    def test_an_unnamed_filter_is_unresolved(self) -> None:
+        (check,) = checks(".addFilter(new AuditFilter())")
+        assert check.enforcement == ENFORCEMENT_UNRESOLVED
+
+    def test_a_chain_that_checks_nothing_decides_nothing(self) -> None:
+        (check,) = checks(".csrf(AbstractHttpConfigurer::disable)")
+        assert check.enforcement is None
+        (data,) = request_authentication_data([check])
+        assert ENFORCEMENT not in data.values
+
+    def test_an_opaque_token_is_introspected_at_the_configured_uri(self) -> None:
+        (check,) = read_request_authentication(
+            chain(".oauth2ResourceServer(oauth2 -> oauth2.opaqueToken(opaque -> {}))"),
+            PATH,
+            NO_OTHER_CLASS,
+            OPAQUE_PROPERTIES,
+        )
+        assert check.mechanism == MECHANISM_OIDC
+        assert check.enforcement == ENFORCEMENT_DELEGATED
+        assert check.authority_property == (
+            "spring.security.oauth2.resourceserver.opaquetoken.introspection-uri"
+        )
+
+    def test_a_jwt_is_verified_locally_against_the_issuer(self) -> None:
+        (check,) = read_request_authentication(
+            chain(".oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> {}))"),
+            PATH,
+            NO_OTHER_CLASS,
+            JWT_PROPERTIES,
+        )
+        assert check.enforcement == ENFORCEMENT_LOCAL
+        assert (
+            check.authority_property
+            == "spring.security.oauth2.resourceserver.jwt.issuer-uri"
+        )
+
+    def test_an_authority_named_inline_wins_over_the_properties(self) -> None:
+        (check,) = read_request_authentication(
+            chain(
+                ".oauth2ResourceServer(oauth2 -> oauth2.opaqueToken("
+                'opaque -> opaque.introspectionUri("${auth.introspect}")))'
+            ),
+            PATH,
+            NO_OTHER_CLASS,
+            JWT_PROPERTIES,
+        )
+        assert check.enforcement == ENFORCEMENT_DELEGATED
+        assert check.authority_property == "auth.introspect"
+
+    def test_an_opaque_token_with_no_named_authority_is_still_delegated(self) -> None:
+        (check,) = checks(
+            ".oauth2ResourceServer(oauth2 -> oauth2.opaqueToken(o -> {}))"
+        )
+        assert check.enforcement == ENFORCEMENT_DELEGATED
+        assert check.authority_property is None
+
+    def test_basic_and_a_client_certificate_are_local(self) -> None:
+        (check,) = checks(".httpBasic(basic -> {})")
+        assert check.enforcement == ENFORCEMENT_LOCAL
+        (check,) = checks(".x509(x -> {})")
+        assert check.enforcement == ENFORCEMENT_LOCAL
+
+    def test_the_facts_carry_the_two_keys_by_name_only(self) -> None:
+        (data,) = request_authentication_data(
+            read_request_authentication(
+                chain(".oauth2ResourceServer(oauth2 -> oauth2.opaqueToken(o -> {}))"),
+                PATH,
+                NO_OTHER_CLASS,
+                OPAQUE_PROPERTIES,
+            )
+        )
+        assert data.values[ENFORCEMENT] == ENFORCEMENT_DELEGATED
+        assert data.values[AUTHORITY_PROPERTY].endswith("introspection-uri")
+        assert "auth-server" not in str(data.values)
+
+
+AUTHORIZATION_FIXTURE = (
+    pathlib.Path(__file__).parent / "fixtures" / "centralized-authorization"
+)
+
+
+@pytest.fixture(scope="module")
+def authorization_services() -> dict[str, dict]:
+    """The §3.10 fixture's microservices by name, through the Spring plugin."""
+    reset_handler()
+    return {
+        m["name"]: m
+        for m in reconstruct_pipeline(AUTHORIZATION_FIXTURE)["microservices"]
+    }
+
+
+class TestTheAuthorizationFixture:
+    def test_the_introspecting_service_delegates(self, authorization_services) -> None:
+        (check,) = facts(
+            authorization_services["Introspecting"], REQUEST_AUTHENTICATION
+        )
+        assert check[ENFORCEMENT] == ENFORCEMENT_DELEGATED
+        assert check[AUTHORITY_PROPERTY] == (
+            "spring.security.oauth2.resourceserver.opaquetoken.introspection-uri"
+        )
+
+    def test_the_issued_service_decides_locally(self, authorization_services) -> None:
+        (check,) = facts(authorization_services["Issued"], REQUEST_AUTHENTICATION)
+        assert check[ENFORCEMENT] == ENFORCEMENT_LOCAL
+        assert (
+            check[AUTHORITY_PROPERTY]
+            == "spring.security.oauth2.resourceserver.jwt.issuer-uri"
+        )
+
+    def test_the_remote_filter_delegates(self, authorization_services) -> None:
+        (check,) = facts(authorization_services["Remote"], REQUEST_AUTHENTICATION)
+        assert check[FILTER] == "RemoteTokenFilter"
+        assert check[ENFORCEMENT] == ENFORCEMENT_DELEGATED
+        assert check[AUTHORITY_PROPERTY] == "authorization.introspection-url"
 
 
 INTERCEPTOR_PATH = "service/src/main/java/com/example/HeaderRequestInterceptor.java"

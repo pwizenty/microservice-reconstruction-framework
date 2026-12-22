@@ -31,12 +31,17 @@ Before claiming a task is done: ruff, mypy and pytest must pass. Show the output
     Also what the chain checks on a request and what a client interceptor sends
     (`authentication.py`, by name): `RequestAuthentication` per filter or chain
     mechanism, `none` for a chain with neither, and `CallCredential` per interceptor,
-    property names only, never a value (smell §3.8)
+    property names only, never a value (smell §3.8). Each check also says where it
+    decides - `enforcement` local or delegated, `authorityProperty` by name - from
+    the resource-server builder, the module's Spring properties and an HTTP client in
+    the filter class (smell §3.10)
   - `operation/docker/` – operation nodes from Compose/Dockerfiles (ADR-0008); needs the system root as `-t`.
     Also attaches the credential-shaped configuration of what a container deploys
     (`ConfiguredCredential`, smell §3.6): the facts live on the node, not the microservice.
     Also what the Compose file publishes (`exposure.py`, by key): `NodeExposure`, `NodeRole`
-    and one `PublishedPort` per mapping on the node (smell §3.2)
+    and one `PublishedPort` per mapping on the node (smell §3.2). On a gateway or
+    reverse proxy also what its own configuration enforces (`edge.py`, by name):
+    `EdgeAuthorization` enforced, none or unresolved (smell §3.10)
   - `service/communication/` – the interaction surface of a service as meta-data on
     the microservice (ADR-0009): outgoing calls and their transport, the queues it
     produces to or consumes from, and the ports it answers on. One detector per

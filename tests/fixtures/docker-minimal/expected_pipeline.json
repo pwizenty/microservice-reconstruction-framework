@@ -90,6 +90,13 @@
             "role": "reverseProxy",
             "valueSource": "src/docker-compose.yml"
           }
+        },
+        {
+          "name": "EdgeAuthorization",
+          "values": {
+            "authorization": "unresolved",
+            "valueSource": "src/docker-compose.yml"
+          }
         }
       ],
       "depends_on": [

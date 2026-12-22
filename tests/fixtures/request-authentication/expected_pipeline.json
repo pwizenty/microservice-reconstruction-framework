@@ -32,6 +32,7 @@
           "values": {
             "mechanism": "basic",
             "scope": "allRequests",
+            "enforcement": "local",
             "valueSource": "src/com/example/basic/interfaces/configuration/WebSecurityConfiguration.java"
           }
         },
@@ -40,6 +41,7 @@
           "values": {
             "mechanism": "oidc",
             "scope": "allRequests",
+            "enforcement": "local",
             "valueSource": "src/com/example/basic/interfaces/configuration/WebSecurityConfiguration.java"
           }
         }
@@ -127,6 +129,7 @@
             "headerProperty": "apikey.header",
             "keySetProperty": "apikey.validkeys",
             "scope": "allRequests",
+            "enforcement": "local",
             "valueSource": "src/com/example/keyed/interfaces/configuration/WebSecurityConfiguration.java"
           }
         }
@@ -161,6 +164,7 @@
             "mechanism": "unresolved",
             "filter": "filters.build()",
             "scope": "unresolved",
+            "enforcement": "unresolved",
             "valueSource": "src/com/example/odd/interfaces/configuration/WebSecurityConfiguration.java"
           }
         }
@@ -238,6 +242,7 @@
             "headerProperty": "token.header",
             "scope": "pathPattern",
             "pattern": "/api/**,/internal/**",
+            "enforcement": "local",
             "valueSource": "src/com/example/tokened/interfaces/configuration/WebSecurityConfiguration.java"
           }
         }

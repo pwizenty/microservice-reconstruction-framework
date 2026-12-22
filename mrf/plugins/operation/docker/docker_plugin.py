@@ -16,6 +16,11 @@ import yaml
 from mrf.modules.operation import DeployedService, NodeType, OperationNode
 from mrf.modules.service import Microservice
 from mrf.plugins.common.common_plugin import Data
+from mrf.plugins.operation.docker.edge import (
+    edge_authorization_data,
+    is_edge,
+    read_edge_authorization,
+)
 from mrf.plugins.operation.docker.exposure import (
     exposure_data,
     read_exposure,
@@ -172,14 +177,25 @@ class DockerPlugin(Plugin):
                 )
                 continue
             self.defining_files[node.name] = compose_file.path
+            role = role_of(service_name, service)
             node.data.extend(
-                exposure_data(
-                    read_exposure(service),
-                    role_of(service_name, service),
-                    compose_file.path,
-                )
+                exposure_data(read_exposure(service), role, compose_file.path)
             )
             directory = self.__build_directory(compose_directory, service)
+            if is_edge(role):
+                # The edge half of smell §3.10: what the gateway's own
+                # configuration states it checks before it forwards.
+                node.data.append(
+                    edge_authorization_data(
+                        read_edge_authorization(
+                            service,
+                            compose_directory,
+                            directory,
+                            source_files,
+                            compose_file.path,
+                        )
+                    )
+                )
             if directory is not None:
                 self.build_directories[node.name] = directory
                 node.operation_environment = self.__find_operation_environment(

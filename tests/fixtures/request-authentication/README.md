@@ -28,6 +28,11 @@ caller sends anything to establish it. One service per shape of the reader
 | `odd` | what the reader cannot name: `addFilterBefore(filters.build(), …)` and `securityMatcher(apiPaths())` | `mechanism = unresolved` under the text as written, `scope = unresolved` |
 | `caller` | three interceptors: `RestTemplate` with header and key from properties, Feign with a literal header, and `setBasicAuth(user, password)` | three `CallCredential` entries: `apiKey` with `headerProperty`, `apiKey` with `header = Authorization`, `basic` with `credentialProperty = reporting.user`; the `Accept` header is none |
 
+Every check that decides also carries `enforcement = local` (§3.10): an API
+key against the own set, a token against a key the service holds, `basic`,
+and a resource server with no authority named; `odd`'s unnamed filter is
+`unresolved`. The delegating shapes are in `centralized-authorization`.
+
 ## What it asserts by absence
 
 No value of any property: `apikey.validkeys`, `apikey.value` and
